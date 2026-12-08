@@ -455,7 +455,14 @@ class WebApi:
         write_settings(self.settings_path, self.settings)
         self._configure_controller()
         self._remove_snapshot()
-        self._snapshot_path = write_launch_snapshot(self._public_settings(), self.data_dir / "run_configs")
+        launch_settings = self._public_settings()
+        if mode != "login" and launch_settings["service"] == "chatgpt":
+            launch_settings["image_quota_resets"] = {
+                item["account_id"]: item["reset_at"]
+                for item in self._quota_limits.snapshot()
+                if item["reset_at"] is not None and not item["estimate_due"]
+            }
+        self._snapshot_path = write_launch_snapshot(launch_settings, self.data_dir / "run_configs")
         self.run_id = uuid.uuid4().hex
         try:
             launch = build_process_launch(self.settings, mode, app_dir=self.app_dir,

@@ -27,6 +27,28 @@ class QuotaLimitTests(unittest.TestCase):
             with self.subTest(notice=notice):
                 self.assertEqual(reset_delay_seconds(notice), expected)
 
+    def test_plan_usage_clock_in_browser_timezone(self):
+        observed = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc).timestamp()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "quota_limits.json"
+            store = QuotaLimits(path, clock=lambda: observed)
+            for clock, offset, expected in [
+                ("9:28 PM", 420, "08/12/2026 21:28"),
+                ("9:28 AM", 420, "09/12/2026 09:28"),
+                ("12:05 AM", 420, "09/12/2026 00:05"),
+                ("12:05 PM", 0, "08/12/2026 19:05"),
+                ("21:28", 420, "08/12/2026 21:28"),
+                ("9:28 PM", -480, "09/12/2026 12:28"),
+                ("25:72", 420, None),
+            ]:
+                with self.subTest(clock=clock, offset=offset):
+                    store.record({
+                        "account_id": "one", "detected_at": observed, "utc_offset_minutes": offset,
+                        "evidence": "There’s not enough usage available on your plan to create images "
+                                    f"right now, but more will be available after {clock}.",
+                    })
+                    self.assertEqual(QuotaLimits(path).snapshot()[0]["reset_vn_full"], expected)
+
     def test_vietnam_time_crosses_midnight_and_survives_reopen(self):
         observed = datetime(2026, 10, 4, 11, 40, tzinfo=timezone.utc).timestamp()
         with tempfile.TemporaryDirectory() as directory:

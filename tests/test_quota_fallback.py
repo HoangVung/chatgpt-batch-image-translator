@@ -89,6 +89,10 @@ class QuotaDetectionTests(unittest.TestCase):
             "Hãy thử lại vào lúc 12:05.",
             "Bạn có thể tạo thêm hình ảnh sau khi giới hạn được đặt lại sau 1 giờ.",
             "Nâng cấp lên Pro",
+            "Gói của bạn không đủ lượt sử dụng để tải tệp. Thử lại lúc 21:28.",
+            "Bạn sẽ có thêm lượt sau 9:28 tối.",
+            "There’s not enough usage available on your plan to send messages right now.",
+            "More will be available after 9:28 PM.",
             "Hiện tại tôi chưa thể gọi công cụ tạo ảnh để tạo hình con mèo cho bạn.",
         ):
             with self.subTest(sample=sample):
@@ -253,7 +257,13 @@ class FallbackCoordinatorTests(unittest.TestCase):
             with self.subTest(worker=module.__name__):
                 self._check_quota_fallback(module, fail_first_image=True)
 
-    def _check_quota_fallback(self, worker, fail_first_image=False):
+    def test_previous_batch_limit_skips_only_unexpired_backup_accounts(self):
+        import run_chatgpt_batch_books34 as isolated
+        for module in (worker, isolated):
+            with self.subTest(worker=module.__name__):
+                self._check_quota_fallback(module, limited_backup=True)
+
+    def _check_quota_fallback(self, worker, fail_first_image=False, limited_backup=False):
         class Context:
             def __init__(self, page):
                 self.pages = [page]
@@ -301,13 +311,20 @@ class FallbackCoordinatorTests(unittest.TestCase):
             stack.enter_context(patch.object(worker, "get_images", return_value=images))
             stack.enter_context(patch.object(worker, "get_next_batch", return_value=images))
             stack.enter_context(patch.object(worker, "get_job_state", return_value={"pending": 2, "pending_files": images, "state": "pending", "total": 2, "done": 0, "failed": 0}))
-            stack.enter_context(patch.object(worker, "get_chatgpt_accounts", return_value=[
+            accounts = [
                  {"id": "one", "name": "One", "profile_dir": "profile-one"},
                  {"id": "two", "name": "Two", "profile_dir": "profile-two"},
-             ]))
-            stack.enter_context(patch.object(worker, "CFG", {"auto_account_fallback_enabled": True}))
+            ]
+            config = {"auto_account_fallback_enabled": True}
+            if limited_backup:
+                accounts.insert(1, {"id": "waiting", "name": "Waiting", "profile_dir": "profile-waiting"})
+                config["image_quota_resets"] = {"waiting": worker.time.time() + 600, "two": 1}
+            stack.enter_context(patch.object(worker, "get_chatgpt_accounts", return_value=accounts))
+            stack.enter_context(patch.object(worker, "CFG", config))
             stack.enter_context(patch.object(worker, "launch_persistent_context", return_value=first_context))
-            stack.enter_context(patch.object(worker, "open_existing_chatgpt_account", return_value=(second_context, second_page)))
+            open_account = stack.enter_context(patch.object(
+                worker, "open_existing_chatgpt_account", return_value=(second_context, second_page),
+            ))
             stack.enter_context(patch.object(worker, "minimize_own_browser"))
             stack.enter_context(patch.object(worker, "login_if_needed", return_value=authenticated_page))
             stack.enter_context(patch.object(worker, "process_one", side_effect=fake_process))
@@ -326,7 +343,12 @@ class FallbackCoordinatorTests(unittest.TestCase):
             [(initial_page, "01_101.jpg"), (second_page, "01_101.jpg"), (second_page, "02_102.jpg")],
         )
         created = [event for event in events if event[0] == "account_image_created"]
-        self.assertEqual([event[0] for event in events[:2]], ["account_quota_exhausted", "account_switched"])
+        open_account.assert_called_once_with(fake_playwright, accounts[-1])
+        expected = ["account_quota_exhausted", "account_switched"]
+        if limited_backup:
+            expected.insert(1, "account_skipped")
+            self.assertEqual(events[1][1]["account_id"], "waiting")
+        self.assertEqual([event[0] for event in events[:len(expected)]], expected)
         self.assertEqual([event[1]["image"] for event in created],
                          ["02_102.jpg"] if fail_first_image else ["01_101.jpg", "02_102.jpg"])
         self.assertTrue(all(event[1]["account_id"] == "two" for event in created))

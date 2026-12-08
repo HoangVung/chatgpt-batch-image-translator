@@ -11,6 +11,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 VIETNAM = timezone(timedelta(hours=7))
+_RESET_CLOCK = re.compile(
+    r"\b(?:available (?:again )?(?:after|at)|try again (?:after|at)|resets? at|"
+    r"sau|thử lại (?:vào )?lúc|đặt lại (?:vào )?lúc|khả dụng (?:trở )?lại (?:vào )?lúc|"
+    r"có thêm[^.!?]{0,40}? (?:vào|lúc))\s+(?:lúc\s+)?"
+    r"(\d{1,2})\s*:\s*([0-5]\d)(?:\s*(am|pm|sa|ch|sáng|chiều|tối|trưa))?\b",
+    re.I,
+)
 _TOKEN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|giờ|minutes?|mins?|phút|days?|ngày|seconds?|secs?|giây)\b", re.I)
 _START = re.compile(r"(?:resets?\s+in|try\s+again\s+in|có\s+thể\s+tạo[^.!?]*?sau|đặt\s+lại[^.!?]*?sau|thử\s+lại[^.!?]*?sau)\s+", re.I)
 
@@ -37,6 +44,32 @@ def reset_delay_seconds(evidence):
         if found and math.isfinite(total) and 0 <= total <= 366 * 86400:
             return total
     return None
+
+
+def reset_timestamp(evidence, detected, utc_offset_minutes=None):
+    """Resolve a duration or the next occurrence of the displayed local clock time."""
+    delay = reset_delay_seconds(evidence)
+    if delay is not None:
+        return detected + delay
+    match = _RESET_CLOCK.search(" ".join(str(evidence or "").split()))
+    if not match:
+        return None
+    hour, minute = int(match[1]), int(match[2])
+    period = (match[3] or "").casefold()
+    if period:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (0 if period in {"am", "sa", "sáng"} else 12)
+    elif hour > 23:
+        return None
+    zone = VIETNAM
+    if isinstance(utc_offset_minutes, int) and -720 <= utc_offset_minutes <= 840:
+        zone = timezone(timedelta(minutes=utc_offset_minutes))
+    observed = datetime.fromtimestamp(detected, zone)
+    reset = observed.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if reset < observed.replace(second=0, microsecond=0):
+        reset += timedelta(days=1)
+    return reset.timestamp()
 
 
 def event_timestamp(value, fallback):
@@ -80,11 +113,10 @@ class QuotaLimits:
         name = str(event.get("account_name") or "ChatGPT")
         identity = str(event.get("account_id") or name)
         detected = event_timestamp(event.get("detected_at"), self.clock())
-        delay = reset_delay_seconds(event.get("evidence"))
         item = {
             "account_id": identity, "account_name": name,
             "detected_at": detected,
-            "reset_at": detected + delay if delay is not None else None,
+            "reset_at": reset_timestamp(event.get("evidence"), detected, event.get("utc_offset_minutes")),
         }
         with self._lock:
             self.records[identity] = item

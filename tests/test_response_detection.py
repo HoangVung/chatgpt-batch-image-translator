@@ -72,6 +72,92 @@ class ResponseDetectionTests(unittest.TestCase):
         self.assertEqual(signature["last_tail"], text, signature)
         return signature
 
+    def test_plan_usage_notice_in_plain_reply_after_image_request(self):
+        import run_chatgpt_batch_books34 as isolated
+        notice = ("There’s not enough usage available on your plan to create images right now, "
+                  "but more will be available after 9:28 PM.")
+        for module in (self.worker, isolated):
+            with self.subTest(worker=module.__name__):
+                old = current_chatgpt_unit("assistant", "Bản dịch")
+                self.page.set_content(old)
+                before = module.get_assistant_response_signature(self.page)
+                self.page.set_content(old + current_chatgpt_unit("user", "tạo ảnh con mèo", turn=1) + f"""
+                    <div data-chatgpt-search-unit-key="fallback-turn-1:1:assistant">
+                        <p>{notice}<br>Do you want to try something else?</p>
+                        <button aria-label="Copy">Copy</button>
+                    </div>
+                """)
+                evidence = module.get_generation_quota_evidence(self.page, before)
+                self.assertEqual(evidence, notice + " Do you want to try something else?")
+                after = module.get_assistant_response_signature(self.page)
+                self.assertIsNone(module.get_generation_quota_evidence(self.page, after))
+                self.assertIsNone(module.find_image_quota_marker(notice.replace("create images", "upload files")))
+
+    def test_vietnamese_plan_notice_in_the_current_reply(self):
+        import run_chatgpt_batch_books34 as isolated
+        from desktop.quota_limits import reset_timestamp
+        from datetime import datetime
+
+        observed = datetime.fromisoformat("2026-12-08T16:00:00+07:00").timestamp()
+        expected = datetime.fromisoformat("2026-12-08T21:28:00+07:00").timestamp()
+        for module in (self.worker, isolated):
+            for notice in (
+                "Gói của bạn hiện không đủ lượt sử dụng để tạo hình ảnh, nhưng sẽ có thêm lượt sau 9:28 tối.",
+                "Hiện không có đủ mức sử dụng khả dụng trên gói của bạn để tạo ảnh. Hãy thử lại lúc 21:28.",
+                "Bạn không còn đủ hạn mức để tạo ảnh ngay bây giờ. Bạn sẽ có thêm lượt vào lúc 9:28 CH.",
+            ):
+                with self.subTest(worker=module.__name__, notice=notice):
+                    self.page.set_content(current_chatgpt_unit("user", notice))
+                    before = module.get_assistant_response_signature(self.page)
+                    self.assertIsNone(module.get_generation_quota_evidence(self.page, before))
+                    self.page.set_content(current_chatgpt_unit("assistant", notice))
+                    evidence = module.get_generation_quota_evidence(self.page, before)
+                    self.assertEqual(evidence, notice)
+                    self.assertEqual(reset_timestamp(evidence, observed), expected)
+
+    def test_quota_outside_assistant_turn_is_detected_only_when_new(self):
+        import run_chatgpt_batch_books34 as isolated
+        notice = "You've reached your limit for creating images. Try again in 2 hours."
+        for module in (self.worker, isolated):
+            with self.subTest(worker=module.__name__):
+                self.page.set_content("""
+                    <main><article data-turn="assistant">Bản dịch</article></main>
+                    <div role="alert">You've hit the image generation limit. Try again in 9 hours.</div>
+                """)
+                before = module.get_assistant_response_signature(self.page)
+                self.page.locator("main").evaluate("""el => el.insertAdjacentHTML('beforeend',
+                    '<article data-turn="user"><div role="alert">Image generation limit</div></article>' +
+                    '<div role="status">Upload complete</div>')""")
+                self.assertIsNone(module.get_generation_quota_evidence(self.page, before))
+                self.page.locator("main").evaluate("""(el, text) => {
+                    const dialog = document.createElement('div');
+                    dialog.setAttribute('role', 'dialog');
+                    dialog.textContent = text;
+                    el.append(dialog);
+                }""", notice)
+                self.assertEqual(module.get_generation_quota_evidence(self.page, before), notice)
+                self.page.locator("main").evaluate("""el => el.insertAdjacentHTML('beforeend',
+                    '<article data-turn="assistant">Try again later.</article>')""")
+                self.assertEqual(module.get_generation_quota_evidence(self.page, before), notice)
+
+    def test_quota_toast_while_prompt_stays_in_editor(self):
+        import run_chatgpt_batch_books34 as isolated
+        for module in (self.worker, isolated):
+            with self.subTest(worker=module.__name__):
+                self.page.set_content("""
+                    <article data-turn="assistant">Bản dịch</article>
+                    <form onsubmit="event.preventDefault(); document.getElementById('notice').hidden=false">
+                        <div id="prompt-textarea" contenteditable="true"></div>
+                        <button data-testid="send-button">Send</button>
+                    </form>
+                    <div id="notice" role="alert" hidden>Bạn đã đạt giới hạn tạo hình ảnh. Thử lại sau 20 phút.</div>
+                """)
+                with patch.object(module, 'sleep'), patch.object(module, 'wait_if_cloudflare'), \
+                     patch.object(module, 'is_generating', return_value=False), \
+                     self.assertRaises(module.QuotaExhaustedError) as error:
+                    module.try_create_image(self.page, [])
+                self.assertIn("20 phút", error.exception.evidence)
+
     def test_quota_notice_keeps_reset_paragraph_from_new_response_only(self):
         old = current_chatgpt_unit("assistant", "Earlier response", turn=0)
         self.page.set_content(old)

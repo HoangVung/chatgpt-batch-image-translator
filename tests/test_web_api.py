@@ -398,6 +398,24 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(self.api._snapshot()["quota_limits"], [])
         self.assertEqual(self.api.sent_events[-1]["payload"]["accounts"], [])
 
+    def test_worker_snapshot_contains_only_unexpired_image_quota_estimates(self):
+        self.api._quota_limits.clock = lambda: 10000
+        for identity, detected, evidence in (
+            ("limited", 9000, "Try again in 2 hours."),
+            ("due", 1000, "Try again in 2 hours."),
+            ("unknown", 9000, "Image generation limit."),
+        ):
+            self.api.controller.handle_worker_output("__ACCOUNT_EVENT__=" + json.dumps({
+                "event": "account_quota_exhausted", "account_id": identity,
+                "detected_at": detected, "evidence": evidence,
+            }))
+        self.api._dispatch_once()
+        self.assertTrue(self.api.start_batch("main")["ok"])
+        env = self.factory.calls[0][1]["env"]
+        snapshot = json.loads(Path(env["BATCH_TRANSLATOR_SETTINGS_FILE"]).read_text(encoding="utf-8"))
+        self.assertEqual(snapshot["image_quota_resets"], {"limited": 16200})
+        self.assertNotIn("image_quota_resets", self.api.settings)
+
     def test_quota_event_without_evidence_still_logs_account_warning(self):
         self.api._render_account_event({
             "event": "account_quota_exhausted", "account_name": "Account One",

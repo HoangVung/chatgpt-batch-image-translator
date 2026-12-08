@@ -5,10 +5,8 @@ import csv
 import json
 import base64
 import functools
-import html
 import re
 import tempfile
-import unicodedata
 from io import BytesIO
 from pathlib import Path
 from datetime import datetime
@@ -16,6 +14,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
 from progress_utils import FAILED_STATUSES, read_latest_progress
 from browser_profiles import prepare_profile_dir
+from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
 import books34_composer as composer
 from worker_control import (
     WorkerStopRequested, check_stop_requested, cooperative_sleep, wait_for_continue,
@@ -198,82 +197,6 @@ SEND_VERIFY_TIMEOUT = 45
 PROMPT_CHEP_LAI = "chép lại nguyên văn"
 PROMPT_DICH = "dịch bản chép lại"
 PROMPT_TAO_ANH = "Tạo ảnh với bản dịch"
-
-IMAGE_QUOTA_MARKERS = (
-    "Bạn đã hết lượt tạo hình ảnh",
-    "Bạn hiện đã hết lượt tạo ảnh",
-    "Bạn đã hết lượt tạo ảnh",
-    "Bạn đã đạt giới hạn yêu cầu tạo ảnh",
-    "Bạn đã đạt đến giới hạn tạo ảnh",
-    "Bạn đã đạt giới hạn tạo ảnh",
-    "Bạn đã dùng hết lượt tạo ảnh",
-    "Bạn đã hết hạn mức tạo ảnh",
-    "Bạn đã chạm giới hạn tạo ảnh",
-    "đã hết lượt tạo hình ảnh",
-    "đã hết lượt tạo ảnh",
-    "hết lượt tạo hình ảnh",
-    "hết lượt tạo ảnh",
-    "đạt giới hạn yêu cầu tạo ảnh",
-    "đạt giới hạn tạo ảnh",
-    "giới hạn yêu cầu tạo ảnh",
-    "hạn mức tạo ảnh",
-    "hit the Business plan limit for image",
-    "hit the Plus plan limit for image",
-    "hit the Team plan limit for image",
-    "hit the Enterprise plan limit for image",
-    "hit the Pro plan limit for image",
-    "hit the Free plan limit for image",
-    "hit the plan limit for image",
-    "hit your plan limit for image",
-    "plan limit for image generations requests",
-    "plan limit for image generation requests",
-    "limit for image generations requests",
-    "limit for image generation requests",
-    "limit for image generations",
-    "limit for image generation",
-    "image generation limit",
-    "image generations limit",
-    "You've run out of image generations",
-    "You have run out of image generations",
-    "run out of image generations",
-    "run out of image generation",
-    "You've reached the image generation limit",
-    "You have reached the image generation limit",
-    "You've reached your image generation limit",
-    "You have reached your image generation limit",
-    "You've reached the image generations limit",
-    "You have reached the image generations limit",
-    "You've reached your image generations limit",
-    "You have reached your image generations limit",
-    "reached the image generation limit",
-    "reached the image generations limit",
-    "reached your image generation limit",
-    "reached your image generations limit",
-    "reached the limit for image generation",
-    "reached the limit for image generations",
-    "reached your limit for image generation",
-    "reached your limit for image generations",
-    "hit the image generation limit",
-    "hit your image generation limit",
-    "hit the image generations limit",
-    "hit your image generations limit",
-    "hit the limit for image generation",
-    "hit the limit for image generations",
-    "hit your limit for image generation",
-    "hit your limit for image generations",
-)
-
-IMAGE_QUOTA_PATTERNS = (
-    re.compile(r"(?:hit|reached|exceeded)\s+(?:the\s+|your\s+)?(?:\w+\s+)?plan\s+limit\s+for\s+image", re.IGNORECASE),
-    re.compile(r"(?:hit|reached|exceeded|at)\s+(?:the\s+|your\s+)?limit\s+for\s+image\s+generation", re.IGNORECASE),
-    re.compile(r"limit\s+for\s+image\s+generation", re.IGNORECASE),
-    re.compile(r"image\s+generations?\s+limit", re.IGNORECASE),
-    re.compile(r"run\s+out\s+of\s+image\s+generation", re.IGNORECASE),
-    re.compile(r"(?:bạn\s+)?(?:hiện\s+đã|đã)\s+hết\s+lượt\s+tạo\s+(?:hình\s+)?ảnh", re.IGNORECASE),
-    re.compile(r"(?:bạn\s+)?(?:đã\s+)?(?:đạt|chạm)(?:\s+đến)?\s+giới\s+hạn\s+(?:yêu\s+cầu\s+)?tạo\s+ảnh", re.IGNORECASE),
-    re.compile(r"(?:bạn\s+)?đã\s+dùng\s+hết\s+lượt\s+tạo\s+ảnh", re.IGNORECASE),
-    re.compile(r"(?:bạn\s+)?(?:đã\s+)?hết\s+hạn\s+mức\s+tạo\s+ảnh", re.IGNORECASE),
-)
 
 IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".webp"]
 PROGRESS_FILE = os.path.join(DOWNLOAD_FOLDER, "progress.csv")
@@ -1217,11 +1140,16 @@ def click_send_button(page):
     return composer.click_send(page)
 
 
-def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT):
+def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT, *, image_baseline=None):
     start = time.time()
 
     while time.time() - start < timeout:
         wait_if_cloudflare(page)
+
+        if image_baseline is not None:
+            evidence = get_generation_quota_evidence(page, image_baseline)
+            if evidence:
+                raise_image_quota_error(page, evidence, image_baseline)
 
         if is_generating(page):
             return True
@@ -1235,7 +1163,7 @@ def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT):
     return False
 
 
-def send_prompt(page, text, max_send_attempts=4):
+def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
     """
     Gửi prompt bản chống treo.
 
@@ -1285,9 +1213,10 @@ def send_prompt(page, text, max_send_attempts=4):
                 get_prompt_locator(page).press("Enter", timeout=4000)
                 action_done = True
 
-            if action_done and verify_prompt_sent(page, text, timeout=SEND_VERIFY_TIMEOUT):
+            if action_done and verify_prompt_sent(page, text, image_baseline=image_baseline):
                 print("✓ Prompt đã được gửi")
-                sleep(2)
+                if image_baseline is None:
+                    sleep(2)
                 return True
 
             if action_done:
@@ -1296,6 +1225,8 @@ def send_prompt(page, text, max_send_attempts=4):
             last_error = "Không thực hiện được thao tác gửi prompt"
             print(f"⚠ {last_error}")
 
+        except QuotaExhaustedError:
+            raise
         except Exception as e:
             last_error = e
             print(f"⚠ Lỗi gửi prompt lần {attempt}: {e}")
@@ -1368,8 +1299,11 @@ def get_assistant_response_snapshot(page):
                     (other) => other !== entry && other.node.contains(entry.node)
                 ));
                 const notices = Array.from(document.querySelectorAll(
-                    '[role="alert"], [aria-live], [data-testid*="toast" i], [data-testid*="status" i]'
-                )).map(readText).filter((text) => text.length > 0);
+                    '[role="alert"], [role="status"], [role="dialog"], [role="alertdialog"], ' +
+                    '[aria-live], [data-testid*="toast" i], [data-testid*="status" i], ' +
+                    '[data-testid*="rate-limit" i], [data-testid*="quota" i]'
+                )).filter(node => !node.querySelector(userSelector) && !node.closest(assistantSelector))
+                  .map(readText).filter(Boolean);
 
                 return {
                     assistant: entries.map((entry) => entry.text),
@@ -1382,13 +1316,7 @@ def get_assistant_response_snapshot(page):
 
 def get_assistant_response_signature(page):
     try:
-        snapshot = get_assistant_response_snapshot(page)
-        texts = snapshot["assistant"]
-        last = texts[-1] if texts else ""
-        return {
-            "count": len(texts), "last_len": len(last), "last_tail": last[-500:],
-            "diagnostics": snapshot.get("diagnostics", {}),
-        }
+        return response_signature(get_assistant_response_snapshot(page))
     except Exception as exc:
         return {
             "count": 0, "last_len": 0, "last_tail": "",
@@ -1422,64 +1350,22 @@ def has_new_assistant_response(page, before_signature, current_signature=None):
     return False
 
 
-def normalize_notice_text(value):
-    """Normalize visible ChatGPT text while preserving Vietnamese accents."""
-    text = html.unescape(str(value or ""))
-    text = unicodedata.normalize("NFC", text).replace("\u00a0", " ")
-    return " ".join(text.split()).casefold()
-
-
-def find_image_quota_marker(text):
-    normalized = normalize_notice_text(text)
-    for marker in IMAGE_QUOTA_MARKERS:
-        normalized_marker = normalize_notice_text(marker)
-        if normalized_marker in normalized:
-            return marker
-    for pattern in IMAGE_QUOTA_PATTERNS:
-        match = pattern.search(normalized)
-        if match:
-            return match.group(0)
-    return None
-
-
-def get_generation_notice_texts(page, before_signature=None):
-    """Read assistant/current notice text, excluding the composer and user turns."""
+def get_generation_quota_evidence(page, before_signature=None):
     try:
         snapshot = get_assistant_response_snapshot(page)
-        assistant_texts = [text for text in snapshot.get("assistant", []) if str(text).strip()]
-        if before_signature is not None:
-            before_count = int(before_signature.get("count") or 0)
-            if len(assistant_texts) > before_count:
-                # Inspect all responses added after the baseline, including
-                # tool notices followed by a separate assistant message.
-                assistant_texts = assistant_texts[before_count:]
-            elif assistant_texts:
-                assistant_texts = assistant_texts[-1:]
-        if assistant_texts:
-            return assistant_texts
-
-        notices = [text for text in snapshot.get("notices", []) if str(text).strip()]
-        return notices[-1:]
     except Exception:
+        if before_signature is not None:
+            return None
         try:
-            return [page.locator("body").inner_text(timeout=1500)]
+            text = page.locator("body").inner_text(timeout=1500)
         except Exception:
-            return []
+            return None
+        return text if find_image_quota_marker(text) else None
 
-
-def get_generation_quota_evidence(page, before_signature=None):
-    """Keep the quota notice and its follow-up text, including reset timing."""
-    if before_signature is not None and not has_new_assistant_response(page, before_signature):
-        return None
-
-    texts = get_generation_notice_texts(page, before_signature)
-    for index, text in enumerate(texts):
-        marker = find_image_quota_marker(text)
-        if marker:
-            if before_signature is not None:
-                return "\n".join(str(part).strip() for part in texts[index:])
-            return str(text).strip()
-    return None
+    changed = before_signature is None or has_new_assistant_response(
+        page, before_signature, current_signature=response_signature(snapshot),
+    )
+    return quota_evidence(snapshot, before_signature, changed)
 
 
 def raise_image_quota_error(page, evidence, before_signature):
@@ -1918,7 +1804,7 @@ def try_create_image(page, old_imgs):
             merged_old_imgs = list(dict.fromkeys(old_imgs + before_send_imgs))
         before_response = get_assistant_response_signature(page)
 
-        send_prompt(page, PROMPT_TAO_ANH, max_send_attempts=1)
+        send_prompt(page, PROMPT_TAO_ANH, max_send_attempts=1, image_baseline=before_response)
 
         # Chỉ chờ phản hồi bắt đầu, không dùng hàm timeout ngắn 180 giây để kết luận fail.
         # Sau đó chuyển sang hàm chờ ảnh riêng bên dưới.
@@ -2412,6 +2298,7 @@ def main():
                                 image=img.name,
                                 evidence=quota_error.evidence,
                                 detected_at=quota_error.detected_at,
+                                utc_offset_minutes=browser_offset_minutes(page),
                             )
                             account_states[current_account["id"]] = {
                                 "name": current_account["name"],
@@ -2445,6 +2332,15 @@ def main():
                                 if candidate["id"] in tried_account_ids:
                                     continue
                                 tried_account_ids.add(candidate["id"])
+                                reset_at = CFG.get("image_quota_resets", {}).get(candidate["id"])
+                                if reset_at is not None and reset_at > time.time():
+                                    reason = "Chưa đến giờ dự kiến phục hồi lượt tạo ảnh"
+                                    account_states[candidate["id"]].update(state="quota_exhausted", reset_at=reset_at)
+                                    emit_account_event(
+                                        "account_skipped", account_id=candidate["id"],
+                                        account_name=candidate["name"], reason=reason,
+                                    )
+                                    continue
                                 candidate_context, candidate_page = open_existing_chatgpt_account(p, candidate)
                                 if candidate_context is None:
                                     account_states[candidate["id"]] = {
