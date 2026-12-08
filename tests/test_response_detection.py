@@ -72,6 +72,62 @@ class ResponseDetectionTests(unittest.TestCase):
         self.assertEqual(signature["last_tail"], text, signature)
         return signature
 
+    def test_new_quota_toast_is_detected_without_a_new_assistant_response(self):
+        self.page.set_content('<main>' + current_chatgpt_unit("assistant", "Bản dịch đã xong") + '</main>')
+        before = self.worker.get_assistant_response_signature(self.page)
+        notice = "You've hit the Plus plan limit for image generation requests."
+        reset = "You can create more images when the limit resets in 3 hours."
+        self.page.evaluate(
+            """([notice, reset]) => {
+                const toast = document.createElement('div');
+                toast.setAttribute('data-sonner-toast', '');
+                toast.setAttribute('role', 'status');
+                toast.textContent = notice + ' ' + reset;
+                document.body.append(toast);
+            }""", [notice, reset],
+        )
+        self.assertFalse(self.worker.has_new_assistant_response(self.page, before))
+        self.assertEqual(self.worker.get_generation_quota_evidence(self.page, before), notice + " " + reset)
+
+    def test_existing_quota_notice_and_prompt_do_not_trigger_quota(self):
+        notice = "Bạn đã hết hạn mức tạo ảnh."
+        self.page.set_content('<div role="alert">' + notice + '</div>')
+        before = self.worker.get_assistant_response_signature(self.page)
+        self.page.locator("body").evaluate(
+            "(node, text) => node.insertAdjacentHTML('beforeend', text)",
+            current_chatgpt_unit("user", notice) + current_chatgpt_unit("assistant", "Phản hồi khác"),
+        )
+        self.assertIsNone(self.worker.get_generation_quota_evidence(self.page, before))
+
+    def test_heading_only_search_turn_with_unlabelled_response_is_detected_once(self):
+        turn = """
+            <div data-content-search-turn-key="fallback-turn-0">
+                <h4 class="sr-only" data-conversation-role="user">You said:</h4>
+                <div data-content-search-unit-key="fallback-turn-0:0:user">chép lại nguyên văn</div>
+                <h4 class="sr-only" data-conversation-role="assistant">ChatGPT said:</h4>
+                <div style="display:contents">
+                    <h2 style="display:contents">第 一 编</h2>
+                    <h3>小试题引出的大定理</h3>
+                </div>
+                <button data-testid="assistant-copy-button">Copy</button>
+            </div>
+        """
+        self.page.set_content('<main id="turns"></main>')
+        before = self.worker.get_assistant_response_signature(self.page)
+        self.page.locator("#turns").evaluate(
+            "(node, html) => node.innerHTML = html", turn,
+        )
+        self.assertTrue(self.worker.has_new_assistant_response(self.page, before))
+        transcribed = self.assert_response("第 一 编 小试题引出的大定理")
+        self.assertFalse(self.worker.has_new_assistant_response(self.page, transcribed))
+        self.page.locator("#turns").evaluate(
+            "(node, html) => node.insertAdjacentHTML('beforeend', html)",
+            turn.replace("turn-0", "turn-1"),
+        )
+        repeated = self.worker.get_assistant_response_signature(self.page)
+        self.assertEqual(repeated["count"], 2, repeated)
+        self.assertTrue(self.worker.has_new_assistant_response(self.page, transcribed))
+
     def test_plan_usage_notice_in_plain_reply_after_image_request(self):
         import run_chatgpt_batch_books34 as isolated
         notice = ("There’s not enough usage available on your plan to create images right now, "

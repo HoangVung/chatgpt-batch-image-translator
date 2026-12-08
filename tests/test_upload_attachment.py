@@ -61,6 +61,37 @@ class UploadAttachmentTests(unittest.TestCase):
              patch.object(self.worker, "wait_if_cloudflare"):
             return self.worker.wait_upload_attached(self.page, timeout=3)
 
+    def test_translation_uses_visible_composer_with_stale_editor_and_unrelated_cancel(self):
+        self.show("""
+            <div id="prompt-textarea" contenteditable="true" hidden></div>
+            <aside><button aria-label="Cancel sidebar action">Cancel</button></aside>
+            <main><form>
+                <div class="ProseMirror" contenteditable="true"></div>
+                <button type="button" data-testid="send-button">Send</button>
+            </form></main>
+            <script>
+                document.querySelector('[data-testid="send-button"]').onclick = () => {
+                    const editor = document.querySelector('.ProseMirror');
+                    window.sentText = editor.textContent;
+                    editor.textContent = '';
+                };
+            </script>
+        """)
+        with patch.object(self.worker, 'sleep'):
+            self.assertTrue(self.worker.send_prompt(self.page, self.worker.PROMPT_DICH))
+        self.assertEqual(self.page.evaluate('window.sentText'), self.worker.PROMPT_DICH)
+
+    def test_real_stop_button_blocks_prompt_readiness(self):
+        self.show("""
+            <div id="prompt-textarea" contenteditable="true"></div>
+            <button data-testid="stop-button">Stop generating</button>
+        """)
+        with patch.object(self.worker, 'sleep'), patch.object(self.worker, 'print') as log:
+            self.assertFalse(self.worker.wait_prompt_ready(self.page, timeout=0.1))
+        log.assert_any_call("⚠ Chẩn đoán ô nhập: trang vẫn hiện nút dừng phản hồi")
+        self.page.locator('[data-testid="stop-button"]').evaluate("button => button.remove()")
+        self.assertTrue(self.worker.wait_prompt_ready(self.page, timeout=1))
+
     def test_preview_in_unnamed_composer_wrapper_is_recognized(self):
         self.show(f"""
             <main>

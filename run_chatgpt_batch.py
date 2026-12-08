@@ -1020,17 +1020,33 @@ def wait_upload_attached(page, timeout=90):
 
 def wait_prompt_ready(page, timeout=120):
     deadline = time.monotonic() + timeout
+    reason = "composer_missing"
     while time.monotonic() < deadline:
         wait_if_cloudflare(page)
         try:
             state = composer.inspect(page)
             if state["upload_error"]:
-                return False
-            if state["editable"] and not state["generating"] and not state["uploading"]:
+                reason = "upload_error"
+                break
+            if state["uploading"]:
+                reason = "uploading"
+            elif state["generating"]:
+                reason = "generating"
+            elif state["editable"]:
                 return True
+            else:
+                reason = state.get("reason")
         except PlaywrightError:
-            pass
+            reason = "probe_failed"
         sleep(min(1, max(0, deadline - time.monotonic())))
+    descriptions = {
+        "composer_missing": "không tìm thấy ô nhập đang hiển thị",
+        "editor_disabled": "ô nhập đang bị khóa",
+        "generating": "trang vẫn hiện nút dừng phản hồi",
+        "uploading": "ảnh vẫn đang tải lên",
+        "upload_error": "tải ảnh lên thất bại",
+    }
+    print(f"⚠ Chẩn đoán ô nhập: {descriptions.get(reason, 'không đọc được trạng thái ô nhập')}")
     return False
 
 
@@ -1181,6 +1197,7 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
         print(f"→ Gửi prompt: {text} | lần {attempt}")
         wait_if_cloudflare(page)
 
+        print("  ↳ Chờ ô nhập sẵn sàng (tối đa 120 giây mỗi lần)")
         if not wait_prompt_ready(page, timeout=120):
             last_error = "Prompt chưa sẵn sàng sau 120 giây"
             print(f"⚠ {last_error}")
@@ -1188,6 +1205,7 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
             continue
 
         try:
+            print("  ↳ Ô nhập đã sẵn sàng, đang đặt con trỏ và điền prompt")
             safe_click_prompt(page, timeout=60)
             clear_prompt_box(page)
             fill_prompt_box(page, text)
@@ -1204,6 +1222,7 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                 if typed is None or text not in typed:
                     raise RuntimeError("Không xác nhận được nội dung trong ô nhập prompt")
 
+            print("  ↳ Đang tìm nút gửi")
             action_done = False
 
             if click_send_button(page):
