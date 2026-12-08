@@ -1,4 +1,4 @@
-"""Offline tests: synthetic negative cases plus persisted TASK 2G real snapshots."""
+"""Offline tests: synthetic conversations and optional local artifact integrity checks."""
 import copy
 import json
 import tempfile
@@ -134,9 +134,10 @@ class LiveEvidenceTests(unittest.TestCase):
 class Page114OfflineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.fixture = json.loads((Path(__file__).parent/'fixtures/layout_task2g_page114.json').read_text(encoding='utf8'))
+        from page114_sample import sample_conversation
+        cls.fixture = sample_conversation()
     def audit(self): return copy.deepcopy(self.fixture['capture_audit'])
-    def test_real_capture_missing_user_ids_is_candidate_only(self):
+    def test_synthetic_capture_missing_user_ids_is_candidate_only(self):
         from translation_evidence import audit_fallback, extract_translation
         a=self.audit(); original=copy.deepcopy(a)
         r=audit_fallback(a,corroboration=self.fixture['corroboration'])
@@ -147,7 +148,7 @@ class Page114OfflineTests(unittest.TestCase):
         self.assertEqual(r['candidate']['assistant_message_id'],'sample-answer-2')
         self.assertEqual(a,original)
         self.assertEqual(extract_translation(a['before'],a['after'],expected_prompt=PROMPT,complete=True)['status'],'EVIDENCE_INCOMPLETE')
-    def test_real_snapshot_negative_mutations_abstain(self):
+    def test_synthetic_snapshot_negative_mutations_abstain(self):
         from translation_evidence import audit_fallback
         for kind in ('conversation','old','baseline','id','prompt','streaming','unstable','session','duplicate','positional'):
             with self.subTest(kind=kind):
@@ -164,7 +165,7 @@ class Page114OfflineTests(unittest.TestCase):
                 a['stable_after']=copy.deepcopy(after)
                 if kind=='unstable':a['stable_after']['messages'][-1]['text']='changed'
                 r=audit_fallback(a);self.assertEqual(r['status'],'CAPTURE_UNVERIFIED');self.assertIsNone(r['candidate'])
-    def test_real_unicode_latex_html_unchanged_and_no_invented_math(self):
+    def test_synthetic_unicode_latex_html_unchanged_and_no_invented_math(self):
         from translation_evidence import structured_math, digest
         a=self.audit();before=digest(a);response=a['after']['messages'][-1]
         r=structured_math(response['html'],formulas=response['formulas'])
@@ -176,7 +177,7 @@ class Page114OfflineTests(unittest.TestCase):
         self.assertEqual([n['latex_candidate'] for n in nodes],[f['raw'] for f in response['formulas']])
         self.assertTrue(all(n['raw_html'] in response['html'] and not n['verified'] for n in nodes))
         self.assertFalse(r['reading_order_verified']);self.assertFalse(r['eligible_for_final_page'])
-    def test_real_corroboration_wrong_conversation_or_response_abstains(self):
+    def test_synthetic_corroboration_wrong_conversation_or_response_abstains(self):
         from translation_evidence import audit_fallback
         for kind in ('conversation','payload'):
             p=copy.deepcopy(self.fixture['corroboration'])
@@ -191,12 +192,15 @@ class Page114OfflineTests(unittest.TestCase):
                      '<span class="katex-display"><span class="katex" data-tex="x"></span><span class="katex" data-tex="x"></span></span>'):
             r=structured_math(html);n=next(n for n in r['nodes'] if n['kind']=='math')
             self.assertEqual(n['status'],'AMBIGUOUS');self.assertIsNone(n['latex_candidate'])
-    def test_real_fixture_matches_persisted_audit_when_available(self):
+    def test_local_capture_integrity_when_available(self):
         from translation_evidence import file_hash
-        p=Path(__file__).resolve().parents[1]/self.fixture['source_artifact']
+        manifest = json.loads((Path(__file__).parent / 'fixtures/layout_task2g_page114.json').read_text(encoding='utf8'))
+        self.assertEqual(set(manifest), {'source_artifact', 'source_artifact_sha256', 'capture_audit_sha256'})
+        p = Path(__file__).resolve().parents[1] / manifest['source_artifact']
         if p.exists():
-            self.assertEqual(file_hash(p),self.fixture['source_artifact_sha256'])
-            self.assertEqual(json.loads(p.read_text(encoding='utf8'))['capture_audit'],self.audit())
+            self.assertEqual(file_hash(p), manifest['source_artifact_sha256'])
+            audit = json.loads(p.read_text(encoding='utf8'))['capture_audit']
+            self.assertEqual(digest(audit), manifest['capture_audit_sha256'])
 
 class ImageObservationHardeningTests(unittest.TestCase):
     setUp = LiveEvidenceTests.setUp

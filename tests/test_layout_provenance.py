@@ -139,7 +139,8 @@ class ProvenanceTests(unittest.TestCase):
         s['messages'][0]['records'][0]['attributes'].update({'password':'secret','src':'https://a/?token=secret'})
         raw=json.dumps(sanitize_identity_snapshot(s));self.assertNotIn('secret',raw);self.assertNotIn('password',raw)
     def test_task2h_math_fixture_unchanged(self):
-        f=json.loads((ROOT/'tests/fixtures/layout_task2g_page114.json').read_text(encoding='utf8'))
+        from page114_sample import sample_conversation
+        f = sample_conversation()
         raw=f['capture_audit']['after']['messages'][-1];original=copy.deepcopy(raw)
         s=structured_math(raw['html'],formulas=raw['formulas'])
         self.assertEqual(s['math_nodes'],66);self.assertEqual(s['ambiguous_math_nodes'],0)
