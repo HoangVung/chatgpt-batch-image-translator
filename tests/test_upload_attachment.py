@@ -125,6 +125,39 @@ class UploadAttachmentTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate('window.sentText'), self.worker.PROMPT_CHEP_LAI)
         self.assertEqual(self.page.evaluate('window.sentFiles'), 1)
 
+    def test_second_prompt_uses_visible_composer_after_first_reply(self):
+        self.show("""
+            <main>
+                <article data-message-author-role="assistant">Transcription complete</article>
+                <aside><button aria-label="Stop dictation">Stop</button></aside>
+                <textarea id="prompt-textarea" hidden>stale composer</textarea>
+                <form data-chatgpt-composer>
+                    <div class="ProseMirror" role="textbox" contenteditable="true"></div>
+                    <button id="composer-submit-button">Send</button>
+                </form>
+            </main>
+            <script>
+                document.querySelector('form').onsubmit = event => {
+                    event.preventDefault();
+                    const editor = event.currentTarget.querySelector('[role="textbox"]');
+                    window.sentText = editor.textContent;
+                    editor.textContent = '';
+                };
+            </script>
+        """)
+        self.page.locator('form').evaluate("form => form.insertAdjacentHTML('beforeend', "
+                                          "'<button data-testid=\"stop-button\">Stop</button>')")
+        with patch.object(self.worker, 'wait_if_cloudflare'):
+            self.assertTrue(self.worker.is_generating(self.page))
+            self.assertFalse(self.worker.wait_prompt_ready(self.page, timeout=0.1))
+            self.page.locator('[data-testid="stop-button"]').evaluate('button => button.remove()')
+            self.assertFalse(self.worker.is_generating(self.page))
+            self.assertTrue(self.worker.wait_prompt_ready(self.page, timeout=1))
+            with patch.object(self.worker, 'sleep'):
+                self.assertTrue(self.worker.send_prompt(self.page, self.worker.PROMPT_DICH))
+        self.assertEqual(self.page.evaluate('window.sentText'), self.worker.PROMPT_DICH)
+        self.assertEqual(self.page.locator('#prompt-textarea').input_value(), 'stale composer')
+
     def test_legacy_form_and_gemini_composers_still_work(self):
         for composer in (
             '<form>{image}<div id="prompt-textarea" contenteditable="true"></div></form>',

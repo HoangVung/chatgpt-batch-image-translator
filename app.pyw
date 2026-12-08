@@ -8,6 +8,22 @@ import uuid
 from pathlib import Path
 
 
+if (
+    __name__ == "__main__"
+    and sys.platform == "win32"
+    and not getattr(sys, "frozen", False)
+    and Path(sys.executable).name.lower() == "pythonw.exe"
+):
+    entrypoint = Path(__file__).resolve()
+    project_python = entrypoint.parent / ".venv" / "Scripts" / "python.exe"
+    if project_python.is_file():
+        subprocess.Popen(
+            [str(project_python), str(entrypoint), *sys.argv[1:]],
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        raise SystemExit(0)
+
+
 def select_launch_mode(argv=None, platform=None):
     """Select the process role before importing either desktop shell."""
     argv = list(sys.argv if argv is None else argv)

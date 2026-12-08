@@ -16,6 +16,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
 from progress_utils import FAILED_STATUSES, read_latest_progress
 from browser_profiles import prepare_profile_dir
+import books34_composer as composer
 from worker_control import (
     WorkerStopRequested, check_stop_requested, cooperative_sleep, wait_for_continue,
 )
@@ -666,16 +667,7 @@ def wait_if_cloudflare(page):
 
 
 def get_prompt_locator(page):
-    if page.locator("#prompt-textarea").count() > 0:
-        return page.locator("#prompt-textarea")
-    elif page.locator('.ql-editor[contenteditable="true"]').count() > 0:
-        return page.locator('.ql-editor[contenteditable="true"]').first
-    elif page.locator('rich-textarea div[contenteditable="true"]').count() > 0:
-        return page.locator('rich-textarea div[contenteditable="true"]').first
-    elif page.locator('div[contenteditable="true"]').count() > 0:
-        return page.locator('div[contenteditable="true"]').first
-    else:
-        return page.locator("#prompt-textarea")
+    return composer.editor(page)
 
 
 def wait_page_ready(page, timeout=120):
@@ -1103,208 +1095,53 @@ def wait_upload_attached(page, timeout=90):
 
 
 def wait_prompt_ready(page, timeout=120):
-    start = time.time()
-
-    while time.time() - start < timeout:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
         wait_if_cloudflare(page)
-
         try:
-            ready = page.evaluate("""
-                () => {
-                    const el = document.querySelector('#prompt-textarea') || 
-                               document.querySelector('.ql-editor[contenteditable="true"]') ||
-                               document.querySelector('rich-textarea div[contenteditable="true"]') ||
-                               document.querySelector('div[contenteditable="true"]');
-                    if (!el) return false;
-
-                    const rect = el.getBoundingClientRect();
-                    const style = window.getComputedStyle(el);
-                    const stopVisible = Array.from(document.querySelectorAll(
-                        'button[data-testid="stop-button"], button[aria-label*="Stop" i], ' +
-                        'button[aria-label*="Cancel" i], button[aria-label*="Dừng" i], ' +
-                        'button[aria-label*="Hủy" i]'
-                    )).some((button) => {
-                        const buttonRect = button.getBoundingClientRect();
-                        const buttonStyle = window.getComputedStyle(button);
-                        return buttonRect.width > 0 && buttonRect.height > 0 &&
-                            buttonStyle.visibility !== 'hidden' && buttonStyle.display !== 'none';
-                    });
-
-                    const disabled =
-                        el.getAttribute('aria-disabled') === 'true' ||
-                        el.getAttribute('disabled') !== null ||
-                        style.pointerEvents === 'none' ||
-                        style.visibility === 'hidden' ||
-                        style.display === 'none';
-
-                    return (
-                        rect.width > 0 &&
-                        rect.height > 0 &&
-                        !stopVisible &&
-                        !disabled
-                    );
-                }
-            """)
-
-            if ready:
+            state = composer.inspect(page)
+            if state["upload_error"]:
+                return False
+            if state["editable"] and not state["generating"] and not state["uploading"]:
                 return True
-
-        except Exception:
+        except PlaywrightError:
             pass
-
-        sleep(1)
-
+        sleep(min(1, max(0, deadline - time.monotonic())))
     return False
 
 
 def safe_click_prompt(page, timeout=60):
+    deadline = time.monotonic() + timeout
     last_error = None
-    start = time.time()
-
-    while time.time() - start < timeout:
+    while time.monotonic() < deadline:
         wait_if_cloudflare(page)
-
         try:
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        except Exception:
-            pass
-
-        box = get_prompt_locator(page)
-
-        try:
-            box.click(timeout=5000)
-            sleep(0.3)
-            return True
-        except Exception as e:
-            last_error = e
-
-        try:
-            box.click(timeout=5000, force=True)
-            sleep(0.3)
-            return True
-        except Exception as e:
-            last_error = e
-
-        try:
-            ok = page.evaluate("""
-                () => {
-                    const el = document.querySelector('#prompt-textarea') || 
-                               document.querySelector('.ql-editor[contenteditable="true"]') ||
-                               document.querySelector('rich-textarea div[contenteditable="true"]') ||
-                               document.querySelector('div[contenteditable="true"]');
-                    if (!el) return false;
-
-                    el.scrollIntoView({block: 'center'});
-                    el.focus();
-
-                    return document.activeElement === el;
-                }
-            """)
-
-            if ok:
-                sleep(0.3)
+            box = get_prompt_locator(page)
+            if box.count():
+                box.click(timeout=min(3000, max(1, int((deadline - time.monotonic()) * 1000))))
                 return True
-
-        except Exception as e:
-            last_error = e
-
-        sleep(2)
-
-    raise Exception(f"Không click/focus được prompt box: {last_error}")
+        except PlaywrightError as exc:
+            last_error = exc
+        sleep(min(1, max(0, deadline - time.monotonic())))
+    raise RuntimeError(f"Không focus được ô nhập prompt: {last_error}")
 
 
 def clear_prompt_box(page):
-    box = get_prompt_locator(page)
-
-    try:
-        box.click(timeout=5000, force=True)
-        page.keyboard.press("Control+A")
-        page.keyboard.press("Delete")
-        sleep(0.3)
-        return
-    except Exception:
-        pass
-
-    try:
-        page.evaluate("""
-            () => {
-                const el = document.querySelector('#prompt-textarea') || 
-                           document.querySelector('.ql-editor[contenteditable="true"]') ||
-                           document.querySelector('rich-textarea div[contenteditable="true"]') ||
-                           document.querySelector('div[contenteditable="true"]');
-                if (!el) return;
-
-                el.focus();
-                el.innerHTML = '';
-                el.textContent = '';
-
-                el.dispatchEvent(new InputEvent('input', {
-                    bubbles: true,
-                    inputType: 'deleteContentBackward'
-                }));
-            }
-        """)
-        sleep(0.3)
-    except Exception:
-        pass
+    get_prompt_locator(page).fill("", timeout=5000)
 
 
 def fill_prompt_box(page, text):
-    box = get_prompt_locator(page)
-
-    try:
-        box.fill(text, timeout=8000)
-        sleep(0.5)
-        return
-    except Exception:
-        pass
-
-    try:
-        page.evaluate("""
-            (value) => {
-                const el = document.querySelector('#prompt-textarea') || 
-                           document.querySelector('.ql-editor[contenteditable="true"]') ||
-                           document.querySelector('rich-textarea div[contenteditable="true"]') ||
-                           document.querySelector('div[contenteditable="true"]');
-                if (!el) throw new Error('Không thấy prompt box');
-
-                el.focus();
-                el.innerHTML = '';
-                el.textContent = value;
-
-                el.dispatchEvent(new InputEvent('input', {
-                    bubbles: true,
-                    inputType: 'insertText',
-                    data: value
-                }));
-            }
-        """, text)
-        sleep(0.5)
-        return
-    except Exception:
-        pass
-
-    try:
-        page.keyboard.type(text, delay=20)
-        sleep(0.5)
-    except Exception as e:
-        raise Exception(f"Không điền được prompt: {e}")
+    get_prompt_locator(page).fill(text, timeout=8000)
 
 
 def get_prompt_text(page):
     try:
-        return page.evaluate("""
-            () => {
-                const el = document.querySelector('#prompt-textarea') || 
-                           document.querySelector('.ql-editor[contenteditable="true"]') ||
-                           document.querySelector('rich-textarea div[contenteditable="true"]') ||
-                           document.querySelector('div[contenteditable="true"]');
-                if (!el) return '';
-                return (el.innerText || el.textContent || '').trim();
-            }
-        """)
-    except Exception:
-        return ""
+        box = get_prompt_locator(page)
+        if box.count():
+            return box.evaluate("el => (el.value ?? el.innerText ?? el.textContent ?? '').trim()", timeout=1500)
+    except PlaywrightError:
+        pass
+    return None
 
 
 def is_generating(page):
@@ -1312,50 +1149,14 @@ def is_generating(page):
     Nhận diện ChatGPT hoặc Gemini đang xử lý.
     """
     try:
-        stop_buttons = page.locator('button[data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Cancel" i], button[aria-label*="Dừng" i], button[aria-label*="Hủy" i]')
-        if stop_buttons.count() > 0:
-            for i in range(stop_buttons.count()):
-                btn = stop_buttons.nth(i)
-                if btn.is_visible():
-                    return True
-    except Exception:
+        if composer.inspect(page)["generating"]:
+            return True
+    except PlaywrightError:
         pass
 
     try:
         running = page.evaluate("""
             () => {
-                const buttons = Array.from(document.querySelectorAll('button'));
-                for (const button of buttons) {
-                    const label = (
-                        button.getAttribute('aria-label') ||
-                        button.getAttribute('data-testid') ||
-                        button.innerText ||
-                        ''
-                    ).toLowerCase();
-
-                    if (
-                        label.includes('stop-button') ||
-                        label.includes('stop generating') ||
-                        label.includes('stop streaming') ||
-                        label.includes('dừng tạo') ||
-                        label.includes('dừng phản hồi') ||
-                        label.includes('stop') ||
-                        label.includes('cancel') ||
-                        label.includes('hủy')
-                    ) {
-                        const rect = button.getBoundingClientRect();
-                        const style = window.getComputedStyle(button);
-                        if (
-                            rect.width > 0 &&
-                            rect.height > 0 &&
-                            style.visibility !== 'hidden' &&
-                            style.display !== 'none'
-                        ) {
-                            return true;
-                        }
-                    }
-                }
-
                 const liveRegions = Array.from(document.querySelectorAll(
                     '[aria-live], [role="status"], [data-testid*="status"], [data-testid*="toast"]'
                 ));
@@ -1413,56 +1214,7 @@ def has_clear_generation_error(page):
 
 
 def click_send_button(page):
-    selectors = [
-        'button[data-testid="send-button"]',
-        'button[aria-label="Send message"]',
-        'button[aria-label="Gửi tin nhắn"]',
-        'button[aria-label="Submit message"]',
-        'button[aria-label*="Send" i]',
-        'button[aria-label*="Gửi" i]',
-        'button[aria-label*="Submit" i]',
-        'button.send-button'
-    ]
-
-    for sel in selectors:
-        try:
-            btn = page.locator(sel).last
-            if btn.count() > 0 and btn.is_visible() and btn.is_enabled():
-                btn.click(timeout=4000, force=True)
-                sleep(0.8)
-                return True
-        except Exception:
-            pass
-
-    try:
-        ok = page.evaluate("""
-            () => {
-                const candidates = [
-                    'button[data-testid="send-button"]',
-                    'button[aria-label="Send message"]',
-                    'button[aria-label="Gửi tin nhắn"]',
-                    'button[aria-label="Submit message"]',
-                    'button[aria-label*="Send" i]',
-                    'button[aria-label*="Gửi" i]',
-                    'button[aria-label*="Submit" i]',
-                    'button.send-button'
-                ];
-
-                for (const sel of candidates) {
-                    const btn = document.querySelector(sel);
-                    if (btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') {
-                        btn.click();
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-        """)
-        sleep(0.8)
-        return bool(ok)
-    except Exception:
-        return False
+    return composer.click_send(page)
 
 
 def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT):
@@ -1475,10 +1227,7 @@ def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT):
             return True
 
         current_text = get_prompt_text(page)
-        if current_text == "":
-            return True
-
-        if original_text not in current_text:
+        if current_text is not None and original_text not in current_text:
             return True
 
         sleep(1)
@@ -1516,12 +1265,15 @@ def send_prompt(page, text, max_send_attempts=4):
             sleep(1)
 
             typed = get_prompt_text(page)
-            if text not in typed:
+            if typed is None or text not in typed:
                 print("⚠ Nội dung prompt chưa vào đúng ô nhập → gõ lại bằng keyboard")
                 clear_prompt_box(page)
                 safe_click_prompt(page, timeout=20)
-                page.keyboard.type(text, delay=30)
+                get_prompt_locator(page).press_sequentially(text, delay=30, timeout=8000)
                 sleep(1)
+                typed = get_prompt_text(page)
+                if typed is None or text not in typed:
+                    raise RuntimeError("Không xác nhận được nội dung trong ô nhập prompt")
 
             action_done = False
 
@@ -1530,7 +1282,7 @@ def send_prompt(page, text, max_send_attempts=4):
                 action_done = True
             else:
                 print("  ↳ Không thấy nút gửi rõ ràng, thử Enter một lần")
-                page.keyboard.press("Enter")
+                get_prompt_locator(page).press("Enter", timeout=4000)
                 action_done = True
 
             if action_done and verify_prompt_sent(page, text, timeout=SEND_VERIFY_TIMEOUT):
@@ -1845,7 +1597,7 @@ def wait_response_after_send(page, timeout_start=90, timeout_done=900, resend_te
 
         if resend_text:
             current_text = get_prompt_text(page)
-            if resend_text in current_text:
+            if current_text is not None and resend_text in current_text:
                 print("↻ Prompt vẫn còn trong ô nhập, thử gửi lại một lần")
                 try:
                     before_signature = get_assistant_response_signature(page)
@@ -2188,7 +1940,7 @@ def try_create_image(page, old_imgs):
 
         if not started:
             current_text = get_prompt_text(page)
-            if PROMPT_TAO_ANH in current_text:
+            if current_text is not None and PROMPT_TAO_ANH in current_text:
                 raise Exception("Prompt tạo ảnh vẫn còn trong ô nhập sau khi gửi; dừng để tránh gửi trùng.")
 
         img_url = wait_image_generation_finished_or_image_ready(

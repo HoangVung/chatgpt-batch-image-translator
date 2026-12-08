@@ -35,5 +35,6 @@ release/ChatGPT-Batch-Translator-v*-Windows-x64.zip
 # Environments
 .venv/
 venv/
+ms-playwright/
 .env
 .codex-remote-attachments/
