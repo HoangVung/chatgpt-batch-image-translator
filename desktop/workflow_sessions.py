@@ -7,6 +7,7 @@ from pathlib import Path
 
 from desktop.runtime import apply_form_settings, get_app_dir, get_data_dir, save_settings
 from desktop.web_api import WebApi, success, failure
+from batch_delays import DELAY_DEFAULTS
 from resource_guard import (ResourceConflict, ResourceLease, canonical_path, claim_output,
                             configured_profiles, validate_resources, workflow_resources)
 
@@ -42,7 +43,7 @@ class SessionManager:
         for session_id in WORKFLOW_IDS[1:]:
             other = self.sessions[session_id]
             if not other.settings_path.exists():
-                for key in ("service", "batch_size", "auto_next_enabled", "auto_next_delay_minutes", "auto_account_fallback_enabled"):
+                for key in ("service", "batch_size", "auto_next_enabled", "auto_next_delay_minutes", "auto_account_fallback_enabled", *DELAY_DEFAULTS):
                     other.settings[key] = deepcopy(first.settings[key])
                 other.settings.update(image_folder="", download_folder="", start_from="")
                 other._configure_controller()

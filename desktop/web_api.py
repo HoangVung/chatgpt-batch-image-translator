@@ -32,6 +32,7 @@ from desktop.runtime import (
     write_layout_launch_snapshot,
 )
 from desktop.web_scheduler import WebScheduler
+from batch_delays import DELAY_DEFAULTS, read_delays
 from desktop.web_text import WEB_TEXT
 from desktop.folder_progress import FolderProgress
 from desktop.quota_limits import QuotaLimits
@@ -47,6 +48,7 @@ RUN_CONFIGURATION_KEYS = {
     "start_from",
     "auto_next_enabled",
     "auto_next_delay_minutes",
+    *DELAY_DEFAULTS,
     "auto_account_fallback_enabled",
     "layout_consistency_enabled",
     "layout_profile_path",
@@ -201,6 +203,12 @@ class WebApi:
         if kind == "process_started":
             self._set_status("status_running")
             self._append_log(f"\n=== {data['mode'].upper()} ===\n")
+        elif kind == "delay_tick":
+            seconds = data["seconds"]
+            if seconds:
+                self._set_status("delay_countdown", time=f"{seconds // 60:02d}:{seconds % 60:02d}")
+            else:
+                self._set_status("status_running")
         elif kind == "manual_action_required":
             self._set_status("manual_wait")
         elif kind == "continue_sent":
@@ -334,7 +342,7 @@ class WebApi:
 
     def _configure_controller(self) -> None:
         try:
-            delay = DesktopController.parse_auto_next_delay(str(self.settings.get("auto_next_delay_minutes", "2")))
+            delay = DesktopController.parse_auto_next_delay(str(self.settings.get("auto_next_delay_minutes", "10")))
         except (TypeError, ValueError):
             delay = None
         self.controller.configure_auto_next(bool(self.settings.get("auto_next_enabled", False)), delay)
@@ -549,6 +557,7 @@ class WebApi:
         if mode == "force" and not str(self.settings.get("start_from", "")).strip():
             raise ValueError("start_from is required for force mode")
         if mode != "login":
+            read_delays(self.settings)
             try:
                 if int(str(self.settings.get("batch_size", "")).strip()) < 1:
                     raise ValueError

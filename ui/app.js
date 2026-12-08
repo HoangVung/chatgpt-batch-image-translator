@@ -278,6 +278,9 @@ function renderSettings() {
   renderLayoutOptions();
   $("#auto-next").checked = !!settings.auto_next_enabled;
   $("#auto-delay").value = settings.auto_next_delay_minutes;
+  $("#after-transcription").value = settings.after_transcription_seconds ?? "15";
+  $("#after-translation").value = settings.after_translation_seconds ?? "30";
+  $("#between-images").value = settings.between_images_seconds ?? "60";
   $("#language").value = settings.language;
   $("#theme").value = settings.theme;
   state.language = settings.language;
@@ -314,6 +317,9 @@ function formPayload() {
     start_from: $("#start-from").value,
     auto_next_enabled: $("#auto-next").checked,
     auto_next_delay_minutes: $("#auto-delay").value,
+    after_transcription_seconds: $("#after-transcription").value,
+    after_translation_seconds: $("#after-translation").value,
+    between_images_seconds: $("#between-images").value,
     auto_account_fallback_enabled: $("#fallback").checked,
     layout_consistency_enabled: $("#layout-consistency").checked,
     layout_profile_path: $("#layout-profile").value,

@@ -17,8 +17,8 @@ from typing import Any, Callable
 from functools import wraps
 from pathlib import Path
 
+from batch_delays import DELAY_PREFIX
 from worker_control import STOP_FILE_ENV
-
 
 BATCH_RESULT_PREFIX = "__BATCH_RESULT__="
 ACCOUNT_EVENT_PREFIX = "__ACCOUNT_EVENT__="
@@ -207,6 +207,11 @@ class DesktopController:
         self._emit("log_cleared")
 
     def handle_worker_output(self, text: str) -> None:
+        if text.startswith(DELAY_PREFIX):
+            value = text[len(DELAY_PREFIX):].strip()
+            if value.isascii() and value.isdigit() and len(value) <= 5:
+                self._emit("delay_tick", seconds=int(value))
+                return
         if text.startswith(ACCOUNT_EVENT_PREFIX):
             try:
                 event = json.loads(text[len(ACCOUNT_EVENT_PREFIX):].strip())

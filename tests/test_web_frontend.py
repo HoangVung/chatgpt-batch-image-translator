@@ -165,6 +165,12 @@ class WebFrontendTests(unittest.TestCase):
         self.assertTrue(page.locator("#auto-panel").is_visible())
         self.assertIn("00:05", page.locator("#countdown").text_content())
 
+        for field, default, custom in (("after-transcription", "15", "0"),
+                                       ("after-translation", "30", "42"),
+                                       ("between-images", "60", "75")):
+            control = page.locator("#" + field)
+            self.assertEqual(control.input_value(), default)
+            control.fill(custom)
         page.evaluate("window.bridgeCalls = []")
         page.evaluate("""
           const button = document.querySelector("button[data-mode='main']");
@@ -174,6 +180,10 @@ class WebFrontendTests(unittest.TestCase):
         page.wait_for_function("window.bridgeCalls.some(call => call[0] === 'start_batch')")
         calls = page.evaluate("window.bridgeCalls")
         self.assertEqual([call[0] for call in calls], ["save_settings", "start_batch"])
+        self.assertEqual(calls[0][1]["after_transcription_seconds"], "0")
+        self.assertEqual(calls[0][1]["after_translation_seconds"], "42")
+        self.assertEqual(calls[0][1]["between_images_seconds"], "75")
+        self.assertEqual(calls[0][1]["auto_next_delay_minutes"], "2")
 
         page.evaluate("window.bridgeCalls = []")
         for mode in ("main", "retry", "force"):

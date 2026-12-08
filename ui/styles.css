@@ -501,6 +501,11 @@ h2 {
   gap: var(--spacing-3);
 }
 
+.step-delays {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+
 input,
 select,
 button {

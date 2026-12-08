@@ -6,11 +6,12 @@ import json
 import uuid
 from pathlib import Path
 
+from batch_delays import DELAY_DEFAULTS
 from desktop.runtime import make_default_settings, save_settings
 from resource_guard import ResourceLease, ResourceConflict, canonical_path, configured_profiles
 
 RUN_KEYS = ("service", "batch_size", "auto_next_enabled", "auto_next_delay_minutes",
-            "auto_account_fallback_enabled")
+            "auto_account_fallback_enabled", *DELAY_DEFAULTS)
 
 
 def reset_book(api, template):

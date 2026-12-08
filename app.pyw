@@ -66,6 +66,7 @@ import customtkinter as ctk
 from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
 
+from batch_delays import DELAY_DEFAULTS, read_delays
 from desktop_controller import (
     ACCOUNT_EVENT_PREFIX,
     BATCH_RESULT_PREFIX,
@@ -131,7 +132,8 @@ DEFAULT_SETTINGS = {
     "batch_size": "10",
     "start_from": "",
     "auto_next_enabled": True,
-    "auto_next_delay_minutes": "2",
+    "auto_next_delay_minutes": "10",
+    **DELAY_DEFAULTS,
     "theme": "system",
     "language": "vi",
     "service": "chatgpt"
@@ -222,7 +224,11 @@ TEXT = {
         "service_gemini": "Google Gemini",
         "batch_size": "Số ảnh mỗi lần",
         "auto_next": "Tự chạy batch tiếp theo",
-        "auto_next_delay": "Chờ (phút)",
+        "auto_next_delay": "Giữa các lô (phút)",
+        "after_transcription_seconds": "Sau khi chép (giây)",
+        "after_translation_seconds": "Sau khi dịch (giây)",
+        "between_images_seconds": "Giữa các ảnh (giây)",
+        "delay_countdown": "Đang nghỉ · {time}",
         "auto_next_hint": "Tự chạy lại ảnh lỗi rồi tiếp tục batch kế tiếp.",
         "auto_retry_scheduled": "Tự động chạy lại ảnh lỗi sau thời gian chờ.",
         "auto_retry_exhausted": "3 lượt chạy lại không có tiến triển. Giữ danh sách lỗi và xử lý ảnh còn lại nếu có.",
@@ -334,7 +340,11 @@ TEXT = {
         "service_gemini": "Google Gemini",
         "batch_size": "Images per batch",
         "auto_next": "Automatically run next batch",
-        "auto_next_delay": "Wait (minutes)",
+        "auto_next_delay": "Between batches (min)",
+        "after_transcription_seconds": "After transcription (s)",
+        "after_translation_seconds": "After translation (s)",
+        "between_images_seconds": "Between images (s)",
+        "delay_countdown": "Pausing · {time}",
         "auto_next_hint": "Automatically retry failed images, then continue the next batch.",
         "auto_retry_scheduled": "Automatically retrying failed images after the delay.",
         "auto_retry_exhausted": "3 retries made no progress. Keeping failures and continuing pending images, if any.",
@@ -577,7 +587,7 @@ class ChatGPTBatchApp:
         self.normalize_chatgpt_accounts()
         try:
             auto_next_delay = DesktopController.parse_auto_next_delay(
-                str(self.settings.get("auto_next_delay_minutes", "2"))
+                str(self.settings.get("auto_next_delay_minutes", "10"))
             )
         except (TypeError, ValueError):
             auto_next_delay = None
@@ -1154,12 +1164,17 @@ class ChatGPTBatchApp:
             "batch_size": self.batch_var.get(),
             "start_from": self.start_from_var.get(),
             "auto_next_enabled": bool(auto_next_var.get()) if auto_next_var else False,
-            "auto_next_delay_minutes": auto_next_delay_var.get() if auto_next_delay_var else "2",
+            "auto_next_delay_minutes": auto_next_delay_var.get() if auto_next_delay_var else "10",
             "theme": self.theme_code(),
             "language": self.language_code(),
             "service": service,
         }
 
+        # Incidental saves (e.g. theme changes) must not persist an unfinished edit.
+        try:
+            data.update(self.delay_settings())
+        except ValueError:
+            pass
         save_settings_file(SETTINGS_FILE, data)
         self.settings = data
 
@@ -1317,11 +1332,13 @@ class ChatGPTBatchApp:
         self.image_var = tk.StringVar(value=self.settings["image_folder"])
         self.output_var = tk.StringVar(value=self.settings["download_folder"])
         self.profile_var = tk.StringVar(value=self.settings["profile_dir"])
+        self.delay_vars = {key: tk.StringVar(value=str(self.settings.get(key, default)))
+                           for key, default in DELAY_DEFAULTS.items()}
         self.batch_var = tk.StringVar(value=self.settings["batch_size"])
         self.start_from_var = tk.StringVar(value=self.settings.get("start_from", ""))
         self.auto_next_var = tk.BooleanVar(value=bool(self.settings.get("auto_next_enabled", False)))
         self.auto_next_delay_var = tk.StringVar(
-            value=str(self.settings.get("auto_next_delay_minutes", "2"))
+            value=str(self.settings.get("auto_next_delay_minutes", "10"))
         )
         self.auto_account_fallback_var = tk.BooleanVar(
             value=bool(self.settings.get("auto_account_fallback_enabled", True))
@@ -1342,6 +1359,7 @@ class ChatGPTBatchApp:
             self.start_from_var,
             self.service_var,
             self.auto_next_delay_var,
+            *self.delay_vars.values(),
         ):
             variable.trace_add("write", self.on_run_configuration_changed)
 
@@ -1590,6 +1608,16 @@ class ChatGPTBatchApp:
             text_color=c["muted"],
             font=(self.ui_font, 12)
         ).pack(side="left", padx=(16, 0))
+
+        delays = ctk.CTkFrame(options, fg_color="transparent")
+        delays.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(10, 0))
+        for col, (key, variable) in enumerate(self.delay_vars.items()):
+            delays.grid_columnconfigure(col, weight=1, uniform="delay")
+            ctk.CTkLabel(delays, text=self.t(key), text_color=c["muted"],
+                         font=(self.ui_font, 13)).grid(row=0, column=col, sticky="w")
+            ctk.CTkEntry(delays, textvariable=variable, height=34, fg_color=c["input_bg"],
+                         border_color=c["border"], text_color=c["text"]).grid(
+                             row=1, column=col, sticky="ew", padx=(0, 10))
 
         self.add_folder_row(config_card, self.t("source_folder"), self.image_var, 3)
         self.add_folder_row(config_card, self.t("output_folder"), self.output_var, 4)
@@ -1993,7 +2021,17 @@ class ChatGPTBatchApp:
         self.refresh_chatgpt_account_controls()
         self.save_settings()
 
+    def delay_settings(self):
+        values = {key: var.get().strip() for key, var in getattr(self, "delay_vars", {}).items()}
+        read_delays({**values, "language": self.settings.get("language", "vi")})
+        return values
+
     def save_and_notify(self):
+        try:
+            self.delay_settings()
+        except ValueError as exc:
+            messagebox.showerror(self.t("error_title"), str(exc))
+            return
         # Saving settings is an explicit user action.  Do not let a pending
         # automatic restart race it, even if none of the fields changed.
         self.on_run_configuration_changed()
@@ -2086,6 +2124,11 @@ class ChatGPTBatchApp:
 
         if mode != "login":
             try:
+                self.delay_settings()
+            except ValueError as exc:
+                messagebox.showerror(self.t("error_title"), str(exc))
+                return
+            try:
                 batch_size = int(self.batch_var.get().strip())
                 if batch_size < 1:
                     raise ValueError
@@ -2163,6 +2206,10 @@ class ChatGPTBatchApp:
         if event_type == "log_appended":
             self.log_text.insert("end", data["text"])
             self.log_text.see("end")
+        elif event_type == "delay_tick":
+            seconds = data["seconds"]
+            self.status_var.set(self.t("delay_countdown", time=f"{seconds // 60:02d}:{seconds % 60:02d}")
+                                if seconds else self.t("status_running"))
         elif event_type == "log_cleared":
             self.log_text.delete("1.0", "end")
         elif event_type == "progress_changed":

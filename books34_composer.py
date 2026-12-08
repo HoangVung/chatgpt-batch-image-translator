@@ -471,7 +471,9 @@ def _send_control(page, *, click):
             button = handle.as_element()
             if button is not None and button.is_visible() and button.is_enabled():
                 if click:
-                    button.click(timeout=4000)
+                    # A new chat can change URL after dispatch. The worker
+                    # verifies submission separately, without waiting for navigation.
+                    button.click(timeout=4000, no_wait_after=True)
                 return True
         return False
     finally:

@@ -65,6 +65,33 @@ class ResponseDetectionTests(unittest.TestCase):
         self.page = self.browser.new_page()
         self.addCleanup(self.page.close)
 
+    def test_unusual_activity_stops_both_workers_before_send_and_during_wait(self):
+        import run_chatgpt_batch_books34 as books
+        from worker_control import WorkerStopRequested
+        warning = "Our systems have detected unusual activity coming from your system. Please try again later."
+        for markup in (
+            f'<div><span>{warning}</span><div><button>Retry</button></div></div>',
+            '<div role="alert">Đã phát hiện hoạt động bất thường.</div>',
+        ):
+            self.page.set_content(f'<main>{markup}<textarea></textarea></main>')
+            for worker in (self.worker, books):
+                with self.subTest(worker=worker.__name__, markup=markup), patch.object(
+                    worker, "SERVICE", "chatgpt"
+                ), patch.object(worker, "click_send_button") as click:
+                    with self.assertRaises(WorkerStopRequested):
+                        worker.send_prompt(self.page, worker.PROMPT_CHEP_LAI)
+                    with self.assertRaises(WorkerStopRequested):
+                        worker.wait_response_after_send(self.page, timeout_start=1)
+                    click.assert_not_called()
+
+    def test_unusual_activity_quoted_or_hidden_is_ignored(self):
+        self.page.set_content('''
+            <div role="alert" hidden>Unusual activity detected</div>
+            <div class="markdown">Unusual activity detected</div><button>Retry</button>
+            <div role="alert">Something went wrong<button>Retry</button></div>
+        ''')
+        self.worker.stop_on_unusual_activity(self.page)
+
     def assert_response(self, text):
         signature = self.worker.get_assistant_response_signature(self.page)
         self.assertEqual(signature["count"], 1, signature)

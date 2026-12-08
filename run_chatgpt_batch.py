@@ -13,10 +13,11 @@ from datetime import datetime
 from PIL import Image
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
 from progress_utils import FAILED_STATUSES, read_latest_progress
-from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot
+from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot, stop_on_unusual_activity
 from browser_profiles import prepare_profile_dir
 from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
 import books34_composer as composer
+from batch_delays import pause_between_steps
 from worker_control import (
     WorkerStopRequested, check_stop_requested, cooperative_sleep, wait_for_continue,
 )
@@ -189,9 +190,7 @@ SERVICE = CFG.get("service", "chatgpt")
 BATCH_RESULT_PREFIX = "__BATCH_RESULT__="
 ACCOUNT_EVENT_PREFIX = "__ACCOUNT_EVENT__="
 
-WAIT_AFTER_EACH_IMAGE = 5
 MAX_RETRY_IMAGE = 3
-MAX_RETRY_DICH = 3
 IMAGE_WAIT_TIMEOUT = 1800
 SEND_VERIFY_TIMEOUT = 45
 
@@ -577,6 +576,8 @@ def is_cloudflare(page):
 
 
 def wait_if_cloudflare(page):
+    if SERVICE == "chatgpt":
+        stop_on_unusual_activity(page)
     if not is_cloudflare(page):
         return
 
@@ -1198,6 +1199,7 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
             sleep(3)
             continue
 
+        action_attempted = False
         try:
             print("  ↳ Ô nhập đã sẵn sàng, đang đặt con trỏ và điền prompt")
             safe_click_prompt(page, timeout=60)
@@ -1223,17 +1225,21 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     observe_safely(page, "translation_before_send" if text == PROMPT_DICH else "generation_before_send", prompt=text)
                 except Exception:
                     pass
-            action_done = False
+            if SERVICE == "chatgpt":
+                stop_on_unusual_activity(page)
+            action_attempted = True
+            try:
+                if click_send_button(page):
+                    print("  ↳ Đã bấm nút gửi")
+                else:
+                    print("  ↳ Không thấy nút gửi rõ ràng, thử Enter một lần")
+                    get_prompt_locator(page).press("Enter", timeout=4000)
+            except QuotaExhaustedError:
+                raise
+            except Exception as exc:
+                print(f"⚠ Thao tác gửi chưa rõ kết quả, đang kiểm tra: {exc}")
 
-            if click_send_button(page):
-                print("  ↳ Đã bấm nút gửi")
-                action_done = True
-            else:
-                print("  ↳ Không thấy nút gửi rõ ràng, thử Enter một lần")
-                get_prompt_locator(page).press("Enter", timeout=4000)
-                action_done = True
-
-            if action_done and verify_prompt_sent(page, text, image_baseline=image_baseline):
+            if verify_prompt_sent(page, text, image_baseline=image_baseline):
                 print("✓ Prompt đã được gửi")
                 if text in (PROMPT_DICH, PROMPT_TAO_ANH) and SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
                     try:
@@ -1245,19 +1251,15 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     sleep(2)
                 return True
 
-            if action_done:
-                raise Exception("Đã thực hiện thao tác gửi nhưng không xác minh được kết quả; dừng để tránh gửi trùng prompt.")
-
-            last_error = "Không thực hiện được thao tác gửi prompt"
-            print(f"⚠ {last_error}")
+            raise RuntimeError("Không xác minh được thao tác gửi.")
 
         except QuotaExhaustedError:
             raise
         except Exception as e:
+            if action_attempted:
+                raise RuntimeError("Đã thử gửi nhưng chưa rõ kết quả, dừng để tránh gửi trùng prompt.") from e
             last_error = e
-            print(f"⚠ Lỗi gửi prompt lần {attempt}: {e}")
-            if "tránh gửi trùng prompt" in str(e):
-                raise
+            print(f"⚠ Lỗi chuẩn bị prompt lần {attempt}: {e}")
 
         sleep(3)
 
@@ -1613,59 +1615,54 @@ def find_image_locator(page, expected_src):
 
 
 def run_dich_step(page):
-    for attempt in range(1, MAX_RETRY_DICH + 1):
-        print(f"→ Chép lại nguyên văn lần {attempt}")
+    print("→ Chép lại nguyên văn")
 
-        before_response = get_assistant_response_signature(page)
-        send_prompt(page, PROMPT_CHEP_LAI)
+    before_response = get_assistant_response_signature(page)
+    send_prompt(page, PROMPT_CHEP_LAI)
 
-        if not wait_response_after_send(
-            page,
-            timeout_start=90,
-            timeout_done=900,
-            resend_text=PROMPT_CHEP_LAI,
-            before_signature=before_response
-        ):
-            print("⚠ Bước chép lại nguyên văn quá thời gian → thử lại")
-            sleep(8)
-            continue
+    if not wait_response_after_send(
+        page,
+        timeout_start=90,
+        timeout_done=900,
+        before_signature=before_response
+    ):
+        print("⚠ Bước chép lại nguyên văn quá thời gian, dừng trang để tránh gửi trùng")
+        return False
 
-        print(f"→ Dịch lần {attempt}")
+    pause_between_steps(CFG, "after_transcription_seconds", sleep)
+    print("→ Dịch")
 
-        before_response = get_assistant_response_signature(page)
-        evidence_baseline = None
+    before_response = get_assistant_response_signature(page)
+    evidence_baseline = None
+    if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
+        try:
+            from translation_evidence import checkpoint_safely
+            evidence_baseline = checkpoint_safely(page)
+        except Exception:
+            pass
+    send_prompt(page, PROMPT_DICH)
+
+    if wait_response_after_send(
+        page,
+        timeout_start=90,
+        timeout_done=900,
+        before_signature=before_response
+    ):
         if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
             try:
-                from translation_evidence import checkpoint_safely
-                evidence_baseline = checkpoint_safely(page)
+                from translation_evidence import capture_safely
+                capture_safely(page, evidence_baseline, PROMPT_DICH)
             except Exception:
                 pass
-        send_prompt(page, PROMPT_DICH)
+        if SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
+            try:
+                from translation_evidence import observe_safely
+                observe_safely(page, "translation_complete")
+            except Exception:
+                pass
+        return True
 
-        if wait_response_after_send(
-            page,
-            timeout_start=90,
-            timeout_done=900,
-            resend_text=PROMPT_DICH,
-            before_signature=before_response
-        ):
-            if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
-                try:
-                    from translation_evidence import capture_safely
-                    capture_safely(page, evidence_baseline, PROMPT_DICH)
-                except Exception:
-                    pass
-            if SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
-                try:
-                    from translation_evidence import observe_safely
-                    observe_safely(page, "translation_complete")
-                except Exception:
-                    pass
-            return True
-
-        print("⚠ Bước Dịch quá thời gian → thử lại")
-        sleep(8)
-
+    print("⚠ Bước Dịch quá thời gian, dừng trang để tránh gửi trùng")
     return False
 
 
@@ -2136,7 +2133,7 @@ def process_one(page, image_indices, img):
     if not run_dich_step(page):
         raise Exception("Bước Dịch quá thời gian chờ sau nhiều lần thử")
 
-    sleep(5)
+    pause_between_steps(CFG, "after_translation_seconds", sleep)
 
     old_imgs = get_all_image_srcs(page)
 
@@ -2480,8 +2477,7 @@ def main():
                     # The final image does not need a cooldown before the app
                     # evaluates whether to schedule the next batch.
                     if position < len(batch) - 1:
-                        print(f"⏸ Nghỉ {WAIT_AFTER_EACH_IMAGE} giây")
-                        sleep(WAIT_AFTER_EACH_IMAGE)
+                        pause_between_steps(CFG, "between_images_seconds", sleep)
 
                 # Commit the completed batch while the Playwright context is
                 # still alive.  On Windows, browser shutdown can occasionally

@@ -14,9 +14,10 @@ from datetime import datetime
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from progress_utils import FAILED_STATUSES, read_latest_progress
-from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot
+from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot, stop_on_unusual_activity
 from browser_profiles import prepare_profile_dir
 from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
+from batch_delays import pause_between_steps
 from worker_control import (
     WorkerStopRequested, check_stop_requested, cooperative_sleep, wait_for_continue,
 )
@@ -189,9 +190,7 @@ SERVICE = CFG.get("service", "chatgpt")
 BATCH_RESULT_PREFIX = "__BATCH_RESULT__="
 ACCOUNT_EVENT_PREFIX = "__ACCOUNT_EVENT__="
 
-WAIT_AFTER_EACH_IMAGE = 5
 MAX_RETRY_IMAGE = 3
-MAX_RETRY_DICH = 3
 IMAGE_WAIT_TIMEOUT = 1800
 SEND_VERIFY_TIMEOUT = 45
 
@@ -573,6 +572,8 @@ def is_cloudflare(page):
 
 
 def wait_if_cloudflare(page):
+    if SERVICE == "chatgpt":
+        stop_on_unusual_activity(page)
     if not is_cloudflare(page):
         return
 
@@ -1126,6 +1127,8 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     pass
 
             # A click can dispatch before Playwright reports a timeout.
+            if SERVICE == "chatgpt":
+                stop_on_unusual_activity(page)
             action_attempted = True
             if not click_send_button(page):
                 raise SendNotReadyError('Nút gửi vừa thay đổi; chưa gửi prompt, không thử Enter.')
@@ -1462,59 +1465,54 @@ def find_image_locator(page, expected_src):
 
 
 def run_dich_step(page):
-    for attempt in range(1, MAX_RETRY_DICH + 1):
-        print(f"→ Chép lại nguyên văn lần {attempt}")
+    print("→ Chép lại nguyên văn")
 
-        before_response = get_assistant_response_signature(page)
-        send_prompt(page, PROMPT_CHEP_LAI)
+    before_response = get_assistant_response_signature(page)
+    send_prompt(page, PROMPT_CHEP_LAI)
 
-        if not wait_response_after_send(
-            page,
-            timeout_start=90,
-            timeout_done=900,
-            resend_text=PROMPT_CHEP_LAI,
-            before_signature=before_response
-        ):
-            print("⚠ Bước chép lại nguyên văn quá thời gian → thử lại")
-            sleep(8)
-            continue
+    if not wait_response_after_send(
+        page,
+        timeout_start=90,
+        timeout_done=900,
+        before_signature=before_response
+    ):
+        print("⚠ Bước chép lại nguyên văn quá thời gian, dừng trang để tránh gửi trùng")
+        return False
 
-        print(f"→ Dịch lần {attempt}")
+    pause_between_steps(CFG, "after_transcription_seconds", sleep)
+    print("→ Dịch")
 
-        before_response = get_assistant_response_signature(page)
-        evidence_baseline = None
+    before_response = get_assistant_response_signature(page)
+    evidence_baseline = None
+    if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
+        try:
+            from translation_evidence import checkpoint_safely
+            evidence_baseline = checkpoint_safely(page)
+        except Exception:
+            pass
+    send_prompt(page, PROMPT_DICH)
+
+    if wait_response_after_send(
+        page,
+        timeout_start=90,
+        timeout_done=900,
+        before_signature=before_response
+    ):
         if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
             try:
-                from translation_evidence import checkpoint_safely
-                evidence_baseline = checkpoint_safely(page)
+                from translation_evidence import capture_safely
+                capture_safely(page, evidence_baseline, PROMPT_DICH)
             except Exception:
                 pass
-        send_prompt(page, PROMPT_DICH)
+        if SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
+            try:
+                from translation_evidence import observe_safely
+                observe_safely(page, "translation_complete")
+            except Exception:
+                pass
+        return True
 
-        if wait_response_after_send(
-            page,
-            timeout_start=90,
-            timeout_done=900,
-            resend_text=PROMPT_DICH,
-            before_signature=before_response
-        ):
-            if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
-                try:
-                    from translation_evidence import capture_safely
-                    capture_safely(page, evidence_baseline, PROMPT_DICH)
-                except Exception:
-                    pass
-            if SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
-                try:
-                    from translation_evidence import observe_safely
-                    observe_safely(page, "translation_complete")
-                except Exception:
-                    pass
-            return True
-
-        print("⚠ Bước Dịch quá thời gian → thử lại")
-        sleep(8)
-
+    print("⚠ Bước Dịch quá thời gian, dừng trang để tránh gửi trùng")
     return False
 
 
@@ -1961,7 +1959,7 @@ def process_one(page, image_indices, img):
     if not run_dich_step(page):
         raise Exception("Bước Dịch quá thời gian chờ sau nhiều lần thử")
 
-    sleep(5)
+    pause_between_steps(CFG, "after_translation_seconds", sleep)
 
     old_imgs = get_all_image_srcs(page)
 
@@ -2296,8 +2294,7 @@ def main():
                     # The final image does not need a cooldown before the app
                     # evaluates whether to schedule the next batch.
                     if position < len(batch) - 1:
-                        print(f"⏸ Nghỉ {WAIT_AFTER_EACH_IMAGE} giây")
-                        sleep(WAIT_AFTER_EACH_IMAGE)
+                        pause_between_steps(CFG, "between_images_seconds", sleep)
 
                 # Commit the completed batch while the Playwright context is
                 # still alive.  On Windows, browser shutdown can occasionally

@@ -1,5 +1,39 @@
 """Read visible assistant text and notices for both batch workers."""
 
+from worker_control import WorkerStopRequested
+
+
+def stop_on_unusual_activity(page):
+    """Stop the entire batch, bypassing per-image retries and account fallback."""
+    try:
+        blocked = page.evaluate(r"""
+            () => {
+                const warning = /(?:our systems have detected unusual activity|unusual activity (?:has been )?detected|(?:đã )?phát hiện hoạt động bất thường)/i;
+                const ignored = 'nav, aside, textarea, [contenteditable=true], [data-message-author-role=user], [data-turn=user], .markdown';
+                for (const node of document.querySelectorAll(
+                    '[role=alert], [role=alertdialog], [data-testid*=error i], button, [role=button]'
+                )) {
+                    if (!node.getClientRects().length || node.closest(ignored)) continue;
+                    const button = node.matches('button, [role=button]');
+                    if (button && !/^(retry|try again|thử lại)$/i.test(node.innerText?.trim())) continue;
+                    let el = node;
+                    for (let i = 0; el && i < (button ? 6 : 1); i++, el = el.parentElement) {
+                        if (el.matches('body, main, article') || el.querySelector(ignored)) break;
+                        const text = (el.innerText || '').replace(/\s+/g, ' ');
+                        if (text.length < 800 && warning.test(text)) return true;
+                    }
+                }
+                return false;
+            }
+        """)
+    except Exception:
+        # Navigation can temporarily destroy the execution context.
+        return
+    if blocked is True:
+        print("⚠ ChatGPT báo hoạt động bất thường (Unusual activity). Dừng cả lô, "
+              "không gửi lại hoặc đổi tài khoản. Hãy thử thủ công sau.", flush=True)
+        raise WorkerStopRequested()
+
 USER_MESSAGE_SELECTOR = (
     '[data-message-author-role="user"], [data-turn="user"], '
     '[data-markdown-text-style="user-message"], [data-conversation-role="user"], '

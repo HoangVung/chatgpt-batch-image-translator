@@ -11,6 +11,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, Mapping
 
+from batch_delays import DELAY_DEFAULTS, read_delays
 from desktop_controller import ProcessLaunch
 
 
@@ -28,6 +29,7 @@ SETTINGS_KEYS = {
     "start_from",
     "auto_next_enabled",
     "auto_next_delay_minutes",
+    *DELAY_DEFAULTS,
     "theme",
     "language",
     "service",
@@ -40,6 +42,7 @@ FORM_KEYS = {
     "start_from",
     "auto_next_enabled",
     "auto_next_delay_minutes",
+    *DELAY_DEFAULTS,
     "auto_account_fallback_enabled",
     "layout_consistency_enabled",
     "layout_profile_path",
@@ -80,7 +83,8 @@ def make_default_settings(data_dir: Path) -> dict[str, Any]:
         "batch_size": "10",
         "start_from": "",
         "auto_next_enabled": True,
-        "auto_next_delay_minutes": "2",
+        "auto_next_delay_minutes": "10",
+        **DELAY_DEFAULTS,
         "theme": "system",
         "language": "vi",
         "service": "chatgpt",
@@ -231,6 +235,7 @@ def apply_form_settings(current: dict[str, Any], payload: Any, data_dir: Path) -
         raise ValueError("language must be vi or en")
 
     updated = {**deepcopy(current), **payload}
+    read_delays(updated)
     normalize_chatgpt_accounts(updated, data_dir)
     profile = str(updated.get("profile_dir", "")).strip()
     if updated["service"] == "chatgpt":
