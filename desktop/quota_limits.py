@@ -1,4 +1,4 @@
-"""Track image-quota recovery estimates independently of batch progress."""
+"""Track account-quota recovery estimates independently of batch progress."""
 from __future__ import annotations
 
 import json
@@ -19,7 +19,7 @@ _RESET_CLOCK = re.compile(
     re.I,
 )
 _TOKEN = re.compile(r"(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|giờ|minutes?|mins?|phút|days?|ngày|seconds?|secs?|giây)\b", re.I)
-_START = re.compile(r"(?:resets?\s+in|try\s+again\s+in|có\s+thể\s+tạo[^.!?]*?sau|đặt\s+lại[^.!?]*?sau|thử\s+lại[^.!?]*?sau)\s+", re.I)
+_START = re.compile(r"(?:resets?\s+in|try\s+again\s+in|có\s+thể\s+tạo[^.!?]*?sau|đặt\s+lại[^.!?]*?sau|thử\s+lại[^.!?]*?sau|(?P<upload_wait>\bwait))\s+", re.I)
 
 
 def reset_delay_seconds(evidence):
@@ -41,6 +41,8 @@ def reset_delay_seconds(evidence):
             found = True
             separator = re.match(r"\s*(?:(?:and|và|,)\s*)?", tail[match.end():], re.I)
             position = match.end() + separator.end()
+        if start.group("upload_wait") and not re.match(r"to\s+upload\s+again\b", tail[position:], re.I):
+            continue
         if found and math.isfinite(total) and 0 <= total <= 366 * 86400:
             return total
     return None
@@ -94,6 +96,7 @@ class QuotaLimits:
         self.clock = clock or time.time
         self._lock = threading.RLock()
         self.records = {}
+        self._due_ids = set()
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             for item in data.get("accounts", []):
@@ -144,6 +147,18 @@ class QuotaLimits:
             self._save(remaining)
             self.records = remaining
             return True
+
+    def expire_due(self):
+        """Refresh due estimates; elapsed time does not confirm account recovery."""
+        with self._lock:
+            now = self.clock()
+            due = {
+                identity for identity, item in self.records.items()
+                if item["reset_at"] is not None and item["reset_at"] <= now
+            }
+            changed = due != self._due_ids
+            self._due_ids = due
+            return changed
 
     def snapshot(self, accounts=()):
         names = {str(item["id"]): item["name"] for item in accounts}

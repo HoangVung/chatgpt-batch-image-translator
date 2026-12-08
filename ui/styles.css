@@ -60,7 +60,7 @@
 .workflow-tabs .workflow-tab small { font-size: 12px; line-height: 1.3; font-weight: 500; }
 .workflow-tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text-primary); box-shadow: inset 0 -2px var(--accent); }
 .workflow-tab small { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflow-tabs .workflow-tab .workflow-account { color: var(--text-secondary); font-size: 11px; }
+.workflow-tabs .workflow-tab .workflow-account, .workflow-tabs .workflow-tab .workflow-last-account { color: var(--text-secondary); font-size: 11px; }
 .workflow-tab[data-attention="true"] .workflow-status { color: var(--warning); }
 .confirm-output { justify-self: start; font-size: 12px; color: var(--text-secondary); }
 .headline-caption { max-width: 72ch; }
@@ -617,6 +617,30 @@ button:focus-visible,
 
 .toggle-row input:focus-visible + .toggle {
   box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+.layout-settings {
+  margin-top: var(--spacing-3);
+  padding-bottom: var(--spacing-3);
+  border-bottom: 1px solid var(--divider);
+}
+
+.layout-settings > .toggle-row {
+  min-height: 28px;
+  color: var(--text-primary);
+}
+
+.layout-hint {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.layout-profile-options {
+  display: grid;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
 }
 
 .paths {
@@ -1569,8 +1593,8 @@ body.windows-webview .ambient { display: none; }
   font-size: 10px;
   line-height: 1.4;
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.workflow-quota-confirmation { display: block; }
 .workflow-quota-row.estimate-due { color: var(--text-secondary); }

@@ -1,0 +1,648 @@
+{
+  "source_artifact": "output\\task2g-live-resume-20261010-192802\\capture\\capture-50a0ac2d28e3424c9f8a40befdcab1c1\\translation-attempt-1.json",
+  "source_artifact_sha256": "0ef3b87b695bf64a83c7afc16664980ee7514747112ee707485c9ef7cb0565b8",
+  "capture_audit_sha256": "6ae99b99508592625cd1c1a1af6414e8145fd6e3c4744acb32b352f179a09edd",
+  "capture_audit": {
+    "version": "capture-audit-v1",
+    "before": {
+      "supported": false,
+      "conversation_url": "https://chatgpt.com/c/synthetic-page-114",
+      "generating": false,
+      "messages": [
+        {
+          "role": "user",
+          "id": null,
+          "text": "Chép bài tập mẫu."
+        },
+        {
+          "role": "assistant",
+          "id": "sample-answer-1",
+          "text": "Evaluate each expression."
+        }
+      ]
+    },
+    "after": {
+      "supported": false,
+      "conversation_url": "https://chatgpt.com/c/synthetic-page-114",
+      "generating": false,
+      "messages": [
+        {
+          "role": "user",
+          "id": null,
+          "text": "Chép bài tập mẫu."
+        },
+        {
+          "role": "assistant",
+          "id": "sample-answer-1",
+          "text": "Evaluate each expression."
+        },
+        {
+          "role": "user",
+          "id": null,
+          "text": "dịch bản chép lại"
+        },
+        {
+          "role": "assistant",
+          "id": "sample-answer-2",
+          "text": "HÌNH 1. Tính giá trị biểu thức x_{1}^2 + 1.\nHÌNH 2. Tính giá trị biểu thức x_{2}^2 + 2.\nHÌNH 3. Tính giá trị biểu thức x_{3}^2 + 3.\nHÌNH 4. Tính giá trị biểu thức x_{4}^2 + 4.\nHÌNH 5. Tính giá trị biểu thức x_{5}^2 + 5.\nHÌNH 6. Tính giá trị biểu thức x_{6}^2 + 6.\nHÌNH 7. Tính giá trị biểu thức x_{7}^2 + 7.\nHÌNH 8. Tính giá trị biểu thức x_{8}^2 + 8.\nHÌNH 9. Tính giá trị biểu thức x_{9}^2 + 9.\nHÌNH 10. Tính giá trị biểu thức x_{10}^2 + 10.\nHÌNH 11. Tính giá trị biểu thức x_{11}^2 + 11.\nHÌNH 12. Tính giá trị biểu thức x_{12}^2 + 12.\nHÌNH 13. Tính giá trị biểu thức x_{13}^2 + 13.\nHÌNH 14. Tính giá trị biểu thức x_{14}^2 + 14.\nHÌNH 15. Tính giá trị biểu thức x_{15}^2 + 15.\nHÌNH 16. Tính giá trị biểu thức x_{16}^2 + 16.\nHÌNH 17. Tính giá trị biểu thức x_{17}^2 + 17.\nHÌNH 18. Tính giá trị biểu thức x_{18}^2 + 18.\nHÌNH 19. Tính giá trị biểu thức x_{19}^2 + 19.\nHÌNH 20. Tính giá trị biểu thức x_{20}^2 + 20.\nHÌNH 21. Tính giá trị biểu thức x_{21}^2 + 21.\nHÌNH 22. Tính giá trị biểu thức x_{22}^2 + 22.\nHÌNH 23. Tính giá trị biểu thức x_{23}^2 + 23.\nHÌNH 24. Tính giá trị biểu thức x_{24}^2 + 24.\nHÌNH 25. Tính giá trị biểu thức x_{25}^2 + 25.\nHÌNH 26. Tính giá trị biểu thức x_{26}^2 + 26.\nHÌNH 27. Tính giá trị biểu thức x_{27}^2 + 27.\nHÌNH 28. Tính giá trị biểu thức x_{28}^2 + 28.\nHÌNH 29. Tính giá trị biểu thức x_{29}^2 + 29.\nHÌNH 30. Tính giá trị biểu thức x_{30}^2 + 30.\nHÌNH 31. Tính giá trị biểu thức x_{31}^2 + 31.\nHÌNH 32. Tính giá trị biểu thức x_{32}^2 + 32.\nHÌNH 33. Tính giá trị biểu thức x_{33}^2 + 33.\nHÌNH 34. Tính giá trị biểu thức x_{34}^2 + 34.\nHÌNH 35. Tính giá trị biểu thức x_{35}^2 + 35.\nHÌNH 36. Tính giá trị biểu thức x_{36}^2 + 36.\nHÌNH 37. Tính giá trị biểu thức x_{37}^2 + 37.\nHÌNH 38. Tính giá trị biểu thức x_{38}^2 + 38.\nHÌNH 39. Tính giá trị biểu thức x_{39}^2 + 39.\nHÌNH 40. Tính giá trị biểu thức x_{40}^2 + 40.\nHÌNH 41. Tính giá trị biểu thức x_{41}^2 + 41.\nHÌNH 42. Tính giá trị biểu thức x_{42}^2 + 42.\nHÌNH 43. Tính giá trị biểu thức x_{43}^2 + 43.\nHÌNH 44. Tính giá trị biểu thức x_{44}^2 + 44.\nHÌNH 45. Tính giá trị biểu thức x_{45}^2 + 45.\nHÌNH 46. Tính giá trị biểu thức x_{46}^2 + 46.\nHÌNH 47. Tính giá trị biểu thức x_{47}^2 + 47.\nHÌNH 48. Tính giá trị biểu thức x_{48}^2 + 48.\nHÌNH 49. Tính giá trị biểu thức x_{49}^2 + 49.\nHÌNH 50. Tính giá trị biểu thức x_{50}^2 + 50.\nHÌNH 51. Tính giá trị biểu thức x_{51}^2 + 51.\nHÌNH 52. Tính giá trị biểu thức x_{52}^2 + 52.\nHÌNH 53. Tính giá trị biểu thức x_{53}^2 + 53.\nHÌNH 54. Tính giá trị biểu thức x_{54}^2 + 54.\nHÌNH 55. Tính giá trị biểu thức x_{55}^2 + 55.\nHÌNH 56. Tính giá trị biểu thức x_{56}^2 + 56.\nHÌNH 57. Tính giá trị biểu thức x_{57}^2 + 57.\nHÌNH 58. Tính giá trị biểu thức x_{58}^2 + 58.\nHÌNH 59. Tính giá trị biểu thức x_{59}^2 + 59.\nHÌNH 60. Tính giá trị biểu thức x_{60}^2 + 60.\nHÌNH 61. Tính giá trị biểu thức x_{61}^2 + 61.\nHÌNH 62. Tính giá trị biểu thức x_{62}^2 + 62.\nHÌNH 63. Tính giá trị biểu thức x_{63}^2 + 63.\nHÌNH 64. Tính giá trị biểu thức x_{64}^2 + 64.\nHÌNH 65. Tính giá trị biểu thức x_{65}^2 + 65.\nHÌNH 66. Tính giá trị biểu thức x_{66}^2 + 66.",
+          "html": "<p>HÌNH 1. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{1}^2 + 1</annotation></math></span>.</p><p>HÌNH 2. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{2}^2 + 2</annotation></math></span>.</p><p>HÌNH 3. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{3}^2 + 3</annotation></math></span>.</p><p>HÌNH 4. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{4}^2 + 4</annotation></math></span>.</p><p>HÌNH 5. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{5}^2 + 5</annotation></math></span>.</p><p>HÌNH 6. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{6}^2 + 6</annotation></math></span>.</p><p>HÌNH 7. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{7}^2 + 7</annotation></math></span>.</p><p>HÌNH 8. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{8}^2 + 8</annotation></math></span>.</p><p>HÌNH 9. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{9}^2 + 9</annotation></math></span>.</p><p>HÌNH 10. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{10}^2 + 10</annotation></math></span>.</p><p>HÌNH 11. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{11}^2 + 11</annotation></math></span>.</p><p>HÌNH 12. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{12}^2 + 12</annotation></math></span>.</p><p>HÌNH 13. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{13}^2 + 13</annotation></math></span>.</p><p>HÌNH 14. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{14}^2 + 14</annotation></math></span>.</p><p>HÌNH 15. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{15}^2 + 15</annotation></math></span>.</p><p>HÌNH 16. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{16}^2 + 16</annotation></math></span>.</p><p>HÌNH 17. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{17}^2 + 17</annotation></math></span>.</p><p>HÌNH 18. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{18}^2 + 18</annotation></math></span>.</p><p>HÌNH 19. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{19}^2 + 19</annotation></math></span>.</p><p>HÌNH 20. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{20}^2 + 20</annotation></math></span>.</p><p>HÌNH 21. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{21}^2 + 21</annotation></math></span>.</p><p>HÌNH 22. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{22}^2 + 22</annotation></math></span>.</p><p>HÌNH 23. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{23}^2 + 23</annotation></math></span>.</p><p>HÌNH 24. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{24}^2 + 24</annotation></math></span>.</p><p>HÌNH 25. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{25}^2 + 25</annotation></math></span>.</p><p>HÌNH 26. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{26}^2 + 26</annotation></math></span>.</p><p>HÌNH 27. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{27}^2 + 27</annotation></math></span>.</p><p>HÌNH 28. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{28}^2 + 28</annotation></math></span>.</p><p>HÌNH 29. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{29}^2 + 29</annotation></math></span>.</p><p>HÌNH 30. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{30}^2 + 30</annotation></math></span>.</p><p>HÌNH 31. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{31}^2 + 31</annotation></math></span>.</p><p>HÌNH 32. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{32}^2 + 32</annotation></math></span>.</p><p>HÌNH 33. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{33}^2 + 33</annotation></math></span>.</p><p>HÌNH 34. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{34}^2 + 34</annotation></math></span>.</p><p>HÌNH 35. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{35}^2 + 35</annotation></math></span>.</p><p>HÌNH 36. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{36}^2 + 36</annotation></math></span>.</p><p>HÌNH 37. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{37}^2 + 37</annotation></math></span>.</p><p>HÌNH 38. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{38}^2 + 38</annotation></math></span>.</p><p>HÌNH 39. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{39}^2 + 39</annotation></math></span>.</p><p>HÌNH 40. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{40}^2 + 40</annotation></math></span>.</p><p>HÌNH 41. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{41}^2 + 41</annotation></math></span>.</p><p>HÌNH 42. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{42}^2 + 42</annotation></math></span>.</p><p>HÌNH 43. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{43}^2 + 43</annotation></math></span>.</p><p>HÌNH 44. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{44}^2 + 44</annotation></math></span>.</p><p>HÌNH 45. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{45}^2 + 45</annotation></math></span>.</p><p>HÌNH 46. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{46}^2 + 46</annotation></math></span>.</p><p>HÌNH 47. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{47}^2 + 47</annotation></math></span>.</p><p>HÌNH 48. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{48}^2 + 48</annotation></math></span>.</p><p>HÌNH 49. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{49}^2 + 49</annotation></math></span>.</p><p>HÌNH 50. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{50}^2 + 50</annotation></math></span>.</p><p>HÌNH 51. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{51}^2 + 51</annotation></math></span>.</p><p>HÌNH 52. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{52}^2 + 52</annotation></math></span>.</p><p>HÌNH 53. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{53}^2 + 53</annotation></math></span>.</p><p>HÌNH 54. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{54}^2 + 54</annotation></math></span>.</p><p>HÌNH 55. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{55}^2 + 55</annotation></math></span>.</p><p>HÌNH 56. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{56}^2 + 56</annotation></math></span>.</p><p>HÌNH 57. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{57}^2 + 57</annotation></math></span>.</p><p>HÌNH 58. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{58}^2 + 58</annotation></math></span>.</p><p>HÌNH 59. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{59}^2 + 59</annotation></math></span>.</p><p>HÌNH 60. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{60}^2 + 60</annotation></math></span>.</p><p>HÌNH 61. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{61}^2 + 61</annotation></math></span>.</p><p>HÌNH 62. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{62}^2 + 62</annotation></math></span>.</p><p>HÌNH 63. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{63}^2 + 63</annotation></math></span>.</p><p>HÌNH 64. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{64}^2 + 64</annotation></math></span>.</p><p>HÌNH 65. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{65}^2 + 65</annotation></math></span>.</p><p>HÌNH 66. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{66}^2 + 66</annotation></math></span>.</p>",
+          "formulas": [
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{1}^2 + 1"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{2}^2 + 2"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{3}^2 + 3"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{4}^2 + 4"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{5}^2 + 5"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{6}^2 + 6"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{7}^2 + 7"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{8}^2 + 8"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{9}^2 + 9"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{10}^2 + 10"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{11}^2 + 11"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{12}^2 + 12"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{13}^2 + 13"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{14}^2 + 14"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{15}^2 + 15"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{16}^2 + 16"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{17}^2 + 17"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{18}^2 + 18"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{19}^2 + 19"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{20}^2 + 20"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{21}^2 + 21"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{22}^2 + 22"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{23}^2 + 23"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{24}^2 + 24"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{25}^2 + 25"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{26}^2 + 26"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{27}^2 + 27"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{28}^2 + 28"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{29}^2 + 29"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{30}^2 + 30"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{31}^2 + 31"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{32}^2 + 32"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{33}^2 + 33"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{34}^2 + 34"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{35}^2 + 35"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{36}^2 + 36"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{37}^2 + 37"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{38}^2 + 38"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{39}^2 + 39"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{40}^2 + 40"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{41}^2 + 41"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{42}^2 + 42"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{43}^2 + 43"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{44}^2 + 44"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{45}^2 + 45"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{46}^2 + 46"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{47}^2 + 47"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{48}^2 + 48"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{49}^2 + 49"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{50}^2 + 50"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{51}^2 + 51"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{52}^2 + 52"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{53}^2 + 53"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{54}^2 + 54"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{55}^2 + 55"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{56}^2 + 56"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{57}^2 + 57"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{58}^2 + 58"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{59}^2 + 59"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{60}^2 + 60"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{61}^2 + 61"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{62}^2 + 62"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{63}^2 + 63"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{64}^2 + 64"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{65}^2 + 65"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{66}^2 + 66"
+            }
+          ]
+        }
+      ]
+    },
+    "stable_after": {
+      "supported": false,
+      "conversation_url": "https://chatgpt.com/c/synthetic-page-114",
+      "generating": false,
+      "messages": [
+        {
+          "role": "user",
+          "id": null,
+          "text": "Chép bài tập mẫu."
+        },
+        {
+          "role": "assistant",
+          "id": "sample-answer-1",
+          "text": "Evaluate each expression."
+        },
+        {
+          "role": "user",
+          "id": null,
+          "text": "dịch bản chép lại"
+        },
+        {
+          "role": "assistant",
+          "id": "sample-answer-2",
+          "text": "HÌNH 1. Tính giá trị biểu thức x_{1}^2 + 1.\nHÌNH 2. Tính giá trị biểu thức x_{2}^2 + 2.\nHÌNH 3. Tính giá trị biểu thức x_{3}^2 + 3.\nHÌNH 4. Tính giá trị biểu thức x_{4}^2 + 4.\nHÌNH 5. Tính giá trị biểu thức x_{5}^2 + 5.\nHÌNH 6. Tính giá trị biểu thức x_{6}^2 + 6.\nHÌNH 7. Tính giá trị biểu thức x_{7}^2 + 7.\nHÌNH 8. Tính giá trị biểu thức x_{8}^2 + 8.\nHÌNH 9. Tính giá trị biểu thức x_{9}^2 + 9.\nHÌNH 10. Tính giá trị biểu thức x_{10}^2 + 10.\nHÌNH 11. Tính giá trị biểu thức x_{11}^2 + 11.\nHÌNH 12. Tính giá trị biểu thức x_{12}^2 + 12.\nHÌNH 13. Tính giá trị biểu thức x_{13}^2 + 13.\nHÌNH 14. Tính giá trị biểu thức x_{14}^2 + 14.\nHÌNH 15. Tính giá trị biểu thức x_{15}^2 + 15.\nHÌNH 16. Tính giá trị biểu thức x_{16}^2 + 16.\nHÌNH 17. Tính giá trị biểu thức x_{17}^2 + 17.\nHÌNH 18. Tính giá trị biểu thức x_{18}^2 + 18.\nHÌNH 19. Tính giá trị biểu thức x_{19}^2 + 19.\nHÌNH 20. Tính giá trị biểu thức x_{20}^2 + 20.\nHÌNH 21. Tính giá trị biểu thức x_{21}^2 + 21.\nHÌNH 22. Tính giá trị biểu thức x_{22}^2 + 22.\nHÌNH 23. Tính giá trị biểu thức x_{23}^2 + 23.\nHÌNH 24. Tính giá trị biểu thức x_{24}^2 + 24.\nHÌNH 25. Tính giá trị biểu thức x_{25}^2 + 25.\nHÌNH 26. Tính giá trị biểu thức x_{26}^2 + 26.\nHÌNH 27. Tính giá trị biểu thức x_{27}^2 + 27.\nHÌNH 28. Tính giá trị biểu thức x_{28}^2 + 28.\nHÌNH 29. Tính giá trị biểu thức x_{29}^2 + 29.\nHÌNH 30. Tính giá trị biểu thức x_{30}^2 + 30.\nHÌNH 31. Tính giá trị biểu thức x_{31}^2 + 31.\nHÌNH 32. Tính giá trị biểu thức x_{32}^2 + 32.\nHÌNH 33. Tính giá trị biểu thức x_{33}^2 + 33.\nHÌNH 34. Tính giá trị biểu thức x_{34}^2 + 34.\nHÌNH 35. Tính giá trị biểu thức x_{35}^2 + 35.\nHÌNH 36. Tính giá trị biểu thức x_{36}^2 + 36.\nHÌNH 37. Tính giá trị biểu thức x_{37}^2 + 37.\nHÌNH 38. Tính giá trị biểu thức x_{38}^2 + 38.\nHÌNH 39. Tính giá trị biểu thức x_{39}^2 + 39.\nHÌNH 40. Tính giá trị biểu thức x_{40}^2 + 40.\nHÌNH 41. Tính giá trị biểu thức x_{41}^2 + 41.\nHÌNH 42. Tính giá trị biểu thức x_{42}^2 + 42.\nHÌNH 43. Tính giá trị biểu thức x_{43}^2 + 43.\nHÌNH 44. Tính giá trị biểu thức x_{44}^2 + 44.\nHÌNH 45. Tính giá trị biểu thức x_{45}^2 + 45.\nHÌNH 46. Tính giá trị biểu thức x_{46}^2 + 46.\nHÌNH 47. Tính giá trị biểu thức x_{47}^2 + 47.\nHÌNH 48. Tính giá trị biểu thức x_{48}^2 + 48.\nHÌNH 49. Tính giá trị biểu thức x_{49}^2 + 49.\nHÌNH 50. Tính giá trị biểu thức x_{50}^2 + 50.\nHÌNH 51. Tính giá trị biểu thức x_{51}^2 + 51.\nHÌNH 52. Tính giá trị biểu thức x_{52}^2 + 52.\nHÌNH 53. Tính giá trị biểu thức x_{53}^2 + 53.\nHÌNH 54. Tính giá trị biểu thức x_{54}^2 + 54.\nHÌNH 55. Tính giá trị biểu thức x_{55}^2 + 55.\nHÌNH 56. Tính giá trị biểu thức x_{56}^2 + 56.\nHÌNH 57. Tính giá trị biểu thức x_{57}^2 + 57.\nHÌNH 58. Tính giá trị biểu thức x_{58}^2 + 58.\nHÌNH 59. Tính giá trị biểu thức x_{59}^2 + 59.\nHÌNH 60. Tính giá trị biểu thức x_{60}^2 + 60.\nHÌNH 61. Tính giá trị biểu thức x_{61}^2 + 61.\nHÌNH 62. Tính giá trị biểu thức x_{62}^2 + 62.\nHÌNH 63. Tính giá trị biểu thức x_{63}^2 + 63.\nHÌNH 64. Tính giá trị biểu thức x_{64}^2 + 64.\nHÌNH 65. Tính giá trị biểu thức x_{65}^2 + 65.\nHÌNH 66. Tính giá trị biểu thức x_{66}^2 + 66.",
+          "html": "<p>HÌNH 1. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{1}^2 + 1</annotation></math></span>.</p><p>HÌNH 2. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{2}^2 + 2</annotation></math></span>.</p><p>HÌNH 3. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{3}^2 + 3</annotation></math></span>.</p><p>HÌNH 4. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{4}^2 + 4</annotation></math></span>.</p><p>HÌNH 5. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{5}^2 + 5</annotation></math></span>.</p><p>HÌNH 6. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{6}^2 + 6</annotation></math></span>.</p><p>HÌNH 7. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{7}^2 + 7</annotation></math></span>.</p><p>HÌNH 8. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{8}^2 + 8</annotation></math></span>.</p><p>HÌNH 9. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{9}^2 + 9</annotation></math></span>.</p><p>HÌNH 10. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{10}^2 + 10</annotation></math></span>.</p><p>HÌNH 11. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{11}^2 + 11</annotation></math></span>.</p><p>HÌNH 12. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{12}^2 + 12</annotation></math></span>.</p><p>HÌNH 13. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{13}^2 + 13</annotation></math></span>.</p><p>HÌNH 14. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{14}^2 + 14</annotation></math></span>.</p><p>HÌNH 15. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{15}^2 + 15</annotation></math></span>.</p><p>HÌNH 16. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{16}^2 + 16</annotation></math></span>.</p><p>HÌNH 17. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{17}^2 + 17</annotation></math></span>.</p><p>HÌNH 18. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{18}^2 + 18</annotation></math></span>.</p><p>HÌNH 19. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{19}^2 + 19</annotation></math></span>.</p><p>HÌNH 20. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{20}^2 + 20</annotation></math></span>.</p><p>HÌNH 21. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{21}^2 + 21</annotation></math></span>.</p><p>HÌNH 22. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{22}^2 + 22</annotation></math></span>.</p><p>HÌNH 23. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{23}^2 + 23</annotation></math></span>.</p><p>HÌNH 24. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{24}^2 + 24</annotation></math></span>.</p><p>HÌNH 25. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{25}^2 + 25</annotation></math></span>.</p><p>HÌNH 26. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{26}^2 + 26</annotation></math></span>.</p><p>HÌNH 27. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{27}^2 + 27</annotation></math></span>.</p><p>HÌNH 28. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{28}^2 + 28</annotation></math></span>.</p><p>HÌNH 29. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{29}^2 + 29</annotation></math></span>.</p><p>HÌNH 30. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{30}^2 + 30</annotation></math></span>.</p><p>HÌNH 31. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{31}^2 + 31</annotation></math></span>.</p><p>HÌNH 32. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{32}^2 + 32</annotation></math></span>.</p><p>HÌNH 33. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{33}^2 + 33</annotation></math></span>.</p><p>HÌNH 34. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{34}^2 + 34</annotation></math></span>.</p><p>HÌNH 35. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{35}^2 + 35</annotation></math></span>.</p><p>HÌNH 36. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{36}^2 + 36</annotation></math></span>.</p><p>HÌNH 37. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{37}^2 + 37</annotation></math></span>.</p><p>HÌNH 38. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{38}^2 + 38</annotation></math></span>.</p><p>HÌNH 39. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{39}^2 + 39</annotation></math></span>.</p><p>HÌNH 40. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{40}^2 + 40</annotation></math></span>.</p><p>HÌNH 41. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{41}^2 + 41</annotation></math></span>.</p><p>HÌNH 42. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{42}^2 + 42</annotation></math></span>.</p><p>HÌNH 43. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{43}^2 + 43</annotation></math></span>.</p><p>HÌNH 44. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{44}^2 + 44</annotation></math></span>.</p><p>HÌNH 45. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{45}^2 + 45</annotation></math></span>.</p><p>HÌNH 46. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{46}^2 + 46</annotation></math></span>.</p><p>HÌNH 47. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{47}^2 + 47</annotation></math></span>.</p><p>HÌNH 48. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{48}^2 + 48</annotation></math></span>.</p><p>HÌNH 49. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{49}^2 + 49</annotation></math></span>.</p><p>HÌNH 50. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{50}^2 + 50</annotation></math></span>.</p><p>HÌNH 51. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{51}^2 + 51</annotation></math></span>.</p><p>HÌNH 52. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{52}^2 + 52</annotation></math></span>.</p><p>HÌNH 53. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{53}^2 + 53</annotation></math></span>.</p><p>HÌNH 54. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{54}^2 + 54</annotation></math></span>.</p><p>HÌNH 55. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{55}^2 + 55</annotation></math></span>.</p><p>HÌNH 56. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{56}^2 + 56</annotation></math></span>.</p><p>HÌNH 57. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{57}^2 + 57</annotation></math></span>.</p><p>HÌNH 58. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{58}^2 + 58</annotation></math></span>.</p><p>HÌNH 59. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{59}^2 + 59</annotation></math></span>.</p><p>HÌNH 60. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{60}^2 + 60</annotation></math></span>.</p><p>HÌNH 61. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{61}^2 + 61</annotation></math></span>.</p><p>HÌNH 62. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{62}^2 + 62</annotation></math></span>.</p><p>HÌNH 63. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{63}^2 + 63</annotation></math></span>.</p><p>HÌNH 64. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{64}^2 + 64</annotation></math></span>.</p><p>HÌNH 65. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{65}^2 + 65</annotation></math></span>.</p><p>HÌNH 66. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{66}^2 + 66</annotation></math></span>.</p>",
+          "formulas": [
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{1}^2 + 1"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{2}^2 + 2"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{3}^2 + 3"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{4}^2 + 4"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{5}^2 + 5"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{6}^2 + 6"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{7}^2 + 7"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{8}^2 + 8"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{9}^2 + 9"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{10}^2 + 10"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{11}^2 + 11"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{12}^2 + 12"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{13}^2 + 13"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{14}^2 + 14"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{15}^2 + 15"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{16}^2 + 16"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{17}^2 + 17"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{18}^2 + 18"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{19}^2 + 19"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{20}^2 + 20"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{21}^2 + 21"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{22}^2 + 22"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{23}^2 + 23"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{24}^2 + 24"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{25}^2 + 25"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{26}^2 + 26"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{27}^2 + 27"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{28}^2 + 28"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{29}^2 + 29"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{30}^2 + 30"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{31}^2 + 31"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{32}^2 + 32"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{33}^2 + 33"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{34}^2 + 34"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{35}^2 + 35"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{36}^2 + 36"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{37}^2 + 37"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{38}^2 + 38"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{39}^2 + 39"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{40}^2 + 40"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{41}^2 + 41"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{42}^2 + 42"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{43}^2 + 43"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{44}^2 + 44"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{45}^2 + 45"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{46}^2 + 46"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{47}^2 + 47"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{48}^2 + 48"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{49}^2 + 49"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{50}^2 + 50"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{51}^2 + 51"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{52}^2 + 52"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{53}^2 + 53"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{54}^2 + 54"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{55}^2 + 55"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{56}^2 + 56"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{57}^2 + 57"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{58}^2 + 58"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{59}^2 + 59"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{60}^2 + 60"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{61}^2 + 61"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{62}^2 + 62"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{63}^2 + 63"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{64}^2 + 64"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{65}^2 + 65"
+            },
+            {
+              "representation": "latex_annotation",
+              "raw": "x_{66}^2 + 66"
+            }
+          ]
+        }
+      ]
+    },
+    "expected_prompt": "dịch bản chép lại",
+    "page_session_id": "sample-session",
+    "capture_token": "sample-capture",
+    "attempt": 1,
+    "batch_id": "sample-batch",
+    "page_id": "sample-page",
+    "source_path": "sample/page.png",
+    "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "origin": "worker_dom_capture_unattested",
+    "completion_basis": "existing_worker_wait_and_two_equal_snapshots"
+  },
+  "corroboration": {
+    "conversation_url": "https://chatgpt.com/c/synthetic-page-114",
+    "messages": [
+      {
+        "selection_id": null,
+        "text": "Chép bài tập mẫu.",
+        "content_html": ""
+      },
+      {
+        "selection_id": "sample-answer-1",
+        "text": "Evaluate each expression.",
+        "content_html": ""
+      },
+      {
+        "selection_id": null,
+        "text": "dịch bản chép lại",
+        "content_html": ""
+      },
+      {
+        "selection_id": "sample-answer-2",
+        "text": "HÌNH 1. Tính giá trị biểu thức x_{1}^2 + 1.\nHÌNH 2. Tính giá trị biểu thức x_{2}^2 + 2.\nHÌNH 3. Tính giá trị biểu thức x_{3}^2 + 3.\nHÌNH 4. Tính giá trị biểu thức x_{4}^2 + 4.\nHÌNH 5. Tính giá trị biểu thức x_{5}^2 + 5.\nHÌNH 6. Tính giá trị biểu thức x_{6}^2 + 6.\nHÌNH 7. Tính giá trị biểu thức x_{7}^2 + 7.\nHÌNH 8. Tính giá trị biểu thức x_{8}^2 + 8.\nHÌNH 9. Tính giá trị biểu thức x_{9}^2 + 9.\nHÌNH 10. Tính giá trị biểu thức x_{10}^2 + 10.\nHÌNH 11. Tính giá trị biểu thức x_{11}^2 + 11.\nHÌNH 12. Tính giá trị biểu thức x_{12}^2 + 12.\nHÌNH 13. Tính giá trị biểu thức x_{13}^2 + 13.\nHÌNH 14. Tính giá trị biểu thức x_{14}^2 + 14.\nHÌNH 15. Tính giá trị biểu thức x_{15}^2 + 15.\nHÌNH 16. Tính giá trị biểu thức x_{16}^2 + 16.\nHÌNH 17. Tính giá trị biểu thức x_{17}^2 + 17.\nHÌNH 18. Tính giá trị biểu thức x_{18}^2 + 18.\nHÌNH 19. Tính giá trị biểu thức x_{19}^2 + 19.\nHÌNH 20. Tính giá trị biểu thức x_{20}^2 + 20.\nHÌNH 21. Tính giá trị biểu thức x_{21}^2 + 21.\nHÌNH 22. Tính giá trị biểu thức x_{22}^2 + 22.\nHÌNH 23. Tính giá trị biểu thức x_{23}^2 + 23.\nHÌNH 24. Tính giá trị biểu thức x_{24}^2 + 24.\nHÌNH 25. Tính giá trị biểu thức x_{25}^2 + 25.\nHÌNH 26. Tính giá trị biểu thức x_{26}^2 + 26.\nHÌNH 27. Tính giá trị biểu thức x_{27}^2 + 27.\nHÌNH 28. Tính giá trị biểu thức x_{28}^2 + 28.\nHÌNH 29. Tính giá trị biểu thức x_{29}^2 + 29.\nHÌNH 30. Tính giá trị biểu thức x_{30}^2 + 30.\nHÌNH 31. Tính giá trị biểu thức x_{31}^2 + 31.\nHÌNH 32. Tính giá trị biểu thức x_{32}^2 + 32.\nHÌNH 33. Tính giá trị biểu thức x_{33}^2 + 33.\nHÌNH 34. Tính giá trị biểu thức x_{34}^2 + 34.\nHÌNH 35. Tính giá trị biểu thức x_{35}^2 + 35.\nHÌNH 36. Tính giá trị biểu thức x_{36}^2 + 36.\nHÌNH 37. Tính giá trị biểu thức x_{37}^2 + 37.\nHÌNH 38. Tính giá trị biểu thức x_{38}^2 + 38.\nHÌNH 39. Tính giá trị biểu thức x_{39}^2 + 39.\nHÌNH 40. Tính giá trị biểu thức x_{40}^2 + 40.\nHÌNH 41. Tính giá trị biểu thức x_{41}^2 + 41.\nHÌNH 42. Tính giá trị biểu thức x_{42}^2 + 42.\nHÌNH 43. Tính giá trị biểu thức x_{43}^2 + 43.\nHÌNH 44. Tính giá trị biểu thức x_{44}^2 + 44.\nHÌNH 45. Tính giá trị biểu thức x_{45}^2 + 45.\nHÌNH 46. Tính giá trị biểu thức x_{46}^2 + 46.\nHÌNH 47. Tính giá trị biểu thức x_{47}^2 + 47.\nHÌNH 48. Tính giá trị biểu thức x_{48}^2 + 48.\nHÌNH 49. Tính giá trị biểu thức x_{49}^2 + 49.\nHÌNH 50. Tính giá trị biểu thức x_{50}^2 + 50.\nHÌNH 51. Tính giá trị biểu thức x_{51}^2 + 51.\nHÌNH 52. Tính giá trị biểu thức x_{52}^2 + 52.\nHÌNH 53. Tính giá trị biểu thức x_{53}^2 + 53.\nHÌNH 54. Tính giá trị biểu thức x_{54}^2 + 54.\nHÌNH 55. Tính giá trị biểu thức x_{55}^2 + 55.\nHÌNH 56. Tính giá trị biểu thức x_{56}^2 + 56.\nHÌNH 57. Tính giá trị biểu thức x_{57}^2 + 57.\nHÌNH 58. Tính giá trị biểu thức x_{58}^2 + 58.\nHÌNH 59. Tính giá trị biểu thức x_{59}^2 + 59.\nHÌNH 60. Tính giá trị biểu thức x_{60}^2 + 60.\nHÌNH 61. Tính giá trị biểu thức x_{61}^2 + 61.\nHÌNH 62. Tính giá trị biểu thức x_{62}^2 + 62.\nHÌNH 63. Tính giá trị biểu thức x_{63}^2 + 63.\nHÌNH 64. Tính giá trị biểu thức x_{64}^2 + 64.\nHÌNH 65. Tính giá trị biểu thức x_{65}^2 + 65.\nHÌNH 66. Tính giá trị biểu thức x_{66}^2 + 66.",
+        "content_html": "<p>HÌNH 1. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{1}^2 + 1</annotation></math></span>.</p><p>HÌNH 2. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{2}^2 + 2</annotation></math></span>.</p><p>HÌNH 3. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{3}^2 + 3</annotation></math></span>.</p><p>HÌNH 4. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{4}^2 + 4</annotation></math></span>.</p><p>HÌNH 5. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{5}^2 + 5</annotation></math></span>.</p><p>HÌNH 6. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{6}^2 + 6</annotation></math></span>.</p><p>HÌNH 7. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{7}^2 + 7</annotation></math></span>.</p><p>HÌNH 8. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{8}^2 + 8</annotation></math></span>.</p><p>HÌNH 9. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{9}^2 + 9</annotation></math></span>.</p><p>HÌNH 10. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{10}^2 + 10</annotation></math></span>.</p><p>HÌNH 11. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{11}^2 + 11</annotation></math></span>.</p><p>HÌNH 12. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{12}^2 + 12</annotation></math></span>.</p><p>HÌNH 13. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{13}^2 + 13</annotation></math></span>.</p><p>HÌNH 14. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{14}^2 + 14</annotation></math></span>.</p><p>HÌNH 15. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{15}^2 + 15</annotation></math></span>.</p><p>HÌNH 16. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{16}^2 + 16</annotation></math></span>.</p><p>HÌNH 17. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{17}^2 + 17</annotation></math></span>.</p><p>HÌNH 18. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{18}^2 + 18</annotation></math></span>.</p><p>HÌNH 19. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{19}^2 + 19</annotation></math></span>.</p><p>HÌNH 20. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{20}^2 + 20</annotation></math></span>.</p><p>HÌNH 21. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{21}^2 + 21</annotation></math></span>.</p><p>HÌNH 22. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{22}^2 + 22</annotation></math></span>.</p><p>HÌNH 23. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{23}^2 + 23</annotation></math></span>.</p><p>HÌNH 24. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{24}^2 + 24</annotation></math></span>.</p><p>HÌNH 25. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{25}^2 + 25</annotation></math></span>.</p><p>HÌNH 26. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{26}^2 + 26</annotation></math></span>.</p><p>HÌNH 27. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{27}^2 + 27</annotation></math></span>.</p><p>HÌNH 28. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{28}^2 + 28</annotation></math></span>.</p><p>HÌNH 29. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{29}^2 + 29</annotation></math></span>.</p><p>HÌNH 30. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{30}^2 + 30</annotation></math></span>.</p><p>HÌNH 31. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{31}^2 + 31</annotation></math></span>.</p><p>HÌNH 32. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{32}^2 + 32</annotation></math></span>.</p><p>HÌNH 33. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{33}^2 + 33</annotation></math></span>.</p><p>HÌNH 34. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{34}^2 + 34</annotation></math></span>.</p><p>HÌNH 35. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{35}^2 + 35</annotation></math></span>.</p><p>HÌNH 36. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{36}^2 + 36</annotation></math></span>.</p><p>HÌNH 37. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{37}^2 + 37</annotation></math></span>.</p><p>HÌNH 38. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{38}^2 + 38</annotation></math></span>.</p><p>HÌNH 39. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{39}^2 + 39</annotation></math></span>.</p><p>HÌNH 40. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{40}^2 + 40</annotation></math></span>.</p><p>HÌNH 41. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{41}^2 + 41</annotation></math></span>.</p><p>HÌNH 42. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{42}^2 + 42</annotation></math></span>.</p><p>HÌNH 43. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{43}^2 + 43</annotation></math></span>.</p><p>HÌNH 44. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{44}^2 + 44</annotation></math></span>.</p><p>HÌNH 45. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{45}^2 + 45</annotation></math></span>.</p><p>HÌNH 46. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{46}^2 + 46</annotation></math></span>.</p><p>HÌNH 47. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{47}^2 + 47</annotation></math></span>.</p><p>HÌNH 48. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{48}^2 + 48</annotation></math></span>.</p><p>HÌNH 49. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{49}^2 + 49</annotation></math></span>.</p><p>HÌNH 50. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{50}^2 + 50</annotation></math></span>.</p><p>HÌNH 51. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{51}^2 + 51</annotation></math></span>.</p><p>HÌNH 52. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{52}^2 + 52</annotation></math></span>.</p><p>HÌNH 53. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{53}^2 + 53</annotation></math></span>.</p><p>HÌNH 54. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{54}^2 + 54</annotation></math></span>.</p><p>HÌNH 55. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{55}^2 + 55</annotation></math></span>.</p><p>HÌNH 56. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{56}^2 + 56</annotation></math></span>.</p><p>HÌNH 57. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{57}^2 + 57</annotation></math></span>.</p><p>HÌNH 58. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{58}^2 + 58</annotation></math></span>.</p><p>HÌNH 59. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{59}^2 + 59</annotation></math></span>.</p><p>HÌNH 60. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{60}^2 + 60</annotation></math></span>.</p><p>HÌNH 61. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{61}^2 + 61</annotation></math></span>.</p><p>HÌNH 62. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{62}^2 + 62</annotation></math></span>.</p><p>HÌNH 63. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{63}^2 + 63</annotation></math></span>.</p><p>HÌNH 64. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{64}^2 + 64</annotation></math></span>.</p><p>HÌNH 65. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{65}^2 + 65</annotation></math></span>.</p><p>HÌNH 66. Tính giá trị biểu thức <span class=\"katex\"><math><annotation encoding=\"application/x-tex\">x_{66}^2 + 66</annotation></math></span>.</p>"
+      }
+    ]
+  }
+}

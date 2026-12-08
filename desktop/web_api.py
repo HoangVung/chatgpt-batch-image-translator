@@ -29,6 +29,7 @@ from desktop.runtime import (
     normalize_chatgpt_accounts,
     save_settings as write_settings,
     write_launch_snapshot,
+    write_layout_launch_snapshot,
 )
 from desktop.web_scheduler import WebScheduler
 from desktop.web_text import WEB_TEXT
@@ -47,6 +48,8 @@ RUN_CONFIGURATION_KEYS = {
     "auto_next_enabled",
     "auto_next_delay_minutes",
     "auto_account_fallback_enabled",
+    "layout_consistency_enabled",
+    "layout_profile_path",
     "service",
 }
 
@@ -101,6 +104,7 @@ class WebApi:
         self.status = {"key": "ready", "params": {}}
         self.sequence = 0
         self.sent_events: list[dict[str, Any]] = []
+        self._reflow_lock = threading.Lock()
         self._event_lock = threading.Lock()
         self._dispatch_lock = self.controller._lock
         self._stop_dispatcher = threading.Event()
@@ -112,6 +116,9 @@ class WebApi:
         self._folder_progress_thread = None
         self._folder_progress_dirty = False
         self._quota_limits = QuotaLimits(self.data_dir / "quota_limits.json")
+        self._quota_expiry_error = None
+        self._last_attempted_folder = None
+        self._last_attempted_account = None
         self._configure_controller()
 
     def _attach_window(self, window: Any) -> None:
@@ -134,6 +141,9 @@ class WebApi:
     def _dispatch_once(self) -> list[dict[str, Any]]:
         delivered: list[dict[str, Any]] = []
         with self._dispatch_lock:
+            expired = self._expire_due_quotas()
+            if expired:
+                delivered.append(expired)
             while True:
                 events = self.controller.drain_events()
                 if not events:
@@ -149,6 +159,22 @@ class WebApi:
                             {"source_event": event.type, "error": str(exc)},
                         ))
         return delivered
+
+    def _expire_due_quotas(self) -> dict[str, Any] | None:
+        try:
+            changed = self._quota_limits.expire_due()
+        except OSError as exc:
+            error = str(exc)
+            if error != self._quota_expiry_error:
+                self._quota_expiry_error = error
+                self._append_log("⚠ Không cập nhật được mốc phục hồi quota đã qua: " + error + "\n")
+            return None
+        self._quota_expiry_error = None
+        if changed:
+            return self._push_event("quota_limits_changed", {
+                "accounts": self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", [])),
+            })
+        return None
 
     def _push_event(self, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         with self._event_lock:
@@ -229,6 +255,12 @@ class WebApi:
 
     def _render_account_event(self, event: dict[str, Any]) -> None:
         event_name = event.get("event")
+        if event_name in {"account_quota_exhausted", "account_image_created"} and event.get("account_id"):
+            self._get_last_attempted_account()
+            self._last_attempted_account = {
+                "id": str(event["account_id"]),
+                "name": str(event.get("account_name") or "ChatGPT"),
+            }
         if event_name == "account_image_created":
             try:
                 changed = self._quota_limits.clear(event.get("account_id"))
@@ -241,7 +273,10 @@ class WebApi:
                 })
             return
         mapping = {
-            "account_quota_exhausted": ("account_quota_log", {"name": event.get("account_name", "ChatGPT")}),
+            "account_quota_exhausted": (
+                "account_upload_quota_log" if event.get("quota_kind") == "upload" else "account_quota_log",
+                {"name": event.get("account_name", "ChatGPT")},
+            ),
             "account_switched": ("account_switched_log", {
                 "name": event.get("account_name", "ChatGPT"), "image": event.get("image", ""),
             }),
@@ -342,7 +377,33 @@ class WebApi:
             # Coalesce changes during a scan; discard results for old folders.
             self._request_folder_progress()
 
+    def _get_last_attempted_account(self) -> dict[str, str] | None:
+        # The selected account may change while a job waits. The checkpoint
+        # retains the worker's most recent account independently of settings.
+        folder = str(self.settings.get("download_folder") or "")
+        if folder != self._last_attempted_folder:
+            self._last_attempted_folder = folder
+            self._last_attempted_account = None
+            if folder:
+                try:
+                    checkpoint = json.loads((Path(folder) / "job_checkpoint.json").read_text(encoding="utf-8"))
+                    account = checkpoint.get("active_account")
+                    if checkpoint.get("stage") != "starting" and isinstance(account, dict) and account.get("id"):
+                        self._last_attempted_account = {
+                            "id": str(account["id"]), "name": str(account.get("name") or "ChatGPT"),
+                        }
+                except (OSError, ValueError, TypeError, AttributeError):
+                    pass
+        if self._last_attempted_account is None:
+            return None
+        account = dict(self._last_attempted_account)
+        configured = next((a for a in self.settings.get("chatgpt_accounts", []) if a["id"] == account["id"]), None)
+        if configured:
+            account["name"] = configured["name"]
+        return account
+
     def _snapshot(self) -> dict[str, Any]:
+        self._expire_due_quotas()
         folder_progress = self._request_folder_progress()
         state = asdict(self.controller.state)
         state["status"] = dict(self.status)
@@ -351,6 +412,7 @@ class WebApi:
         state["run_id"] = self.run_id
         state["folder_progress"] = folder_progress
         state["quota_limits"] = self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", []))
+        state["last_attempted_account"] = self._get_last_attempted_account()
         return json_safe(state)
 
     def _public_settings(self) -> dict[str, Any]:
@@ -418,6 +480,57 @@ class WebApi:
         except Exception as exc:
             return failure(exc)
 
+    def choose_layout_profile(self) -> dict[str, Any]:
+        """Choose one local JSON profile; settings change only when the form is saved."""
+        try:
+            if self.window is None:
+                raise RuntimeError("window is not ready")
+            import webview
+
+            selected = self.window.create_file_dialog(
+                webview.FileDialog.OPEN, allow_multiple=False,
+                file_types=("Layout profile (*.json)",),
+            )
+            path = str(selected[0]) if selected else None
+            if path is not None and Path(path).suffix.lower() != ".json":
+                raise ValueError("layout profile must be a JSON file")
+            return success({"path": path, "cancelled": path is None})
+        except Exception as exc:
+            return failure(exc)
+
+    def full_reflow_saved(self, output_folder: Any = None) -> dict[str, Any]:
+        """Render saved datasets offline; no settings/progress/worker changes."""
+        if not self._reflow_lock.acquire(blocking=False):
+            return failure("Full Reflow đang chạy / Full Reflow is already running")
+        try:
+            with self._dispatch_lock:
+                if self._closed:
+                    raise RuntimeError("App is closing")
+                if self.controller.is_running() or self.controller.state.auto_next_active:
+                    raise ValueError("Dừng batch của tab này trước khi dàn trang / Stop this tab's batch first")
+            if self.window is None:
+                raise RuntimeError("window is not ready")
+            import webview
+            selected = self.window.create_file_dialog(webview.FileDialog.FOLDER)
+            if not selected:
+                return success({"cancelled": True})
+            target = str(output_folder or self.settings.get("download_folder", "")).strip()
+            if not target:
+                raise ValueError("Chọn thư mục kết quả trước / Select an output folder first")
+            from layout_full_reflow import reflow_saved_folder
+            result = reflow_saved_folder(selected[0], Path(target) / "full_reflow_results")
+            self._append_log(f"Full Reflow: {result['succeeded']} capture, {result['pages']} trang, {result['failed']} lỗi. {result['output']}\n")
+            if os.name == "nt":
+                try:
+                    os.startfile(result["output"])
+                except OSError:
+                    pass  # Successful rendering must survive an Explorer error.
+            return success(dict(result, cancelled=False))
+        except Exception as exc:
+            return failure(exc)
+        finally:
+            self._reflow_lock.release()
+
     def start_batch(self, mode: Any) -> dict[str, Any]:
         try:
             if mode not in VALID_MODES:
@@ -429,6 +542,8 @@ class WebApi:
             return failure(exc)
 
     def _start(self, mode: str, *, auto_started: bool = False) -> None:
+        if self._reflow_lock.locked():
+            raise RuntimeError("Đợi Full Reflow hoàn tất / Wait for Full Reflow to finish")
         if self.controller.is_running():
             raise RuntimeError("a batch is already running")
         if mode == "force" and not str(self.settings.get("start_from", "")).strip():
@@ -465,6 +580,8 @@ class WebApi:
         self._snapshot_path = write_launch_snapshot(launch_settings, self.data_dir / "run_configs")
         self.run_id = uuid.uuid4().hex
         try:
+            if self.settings.get("service") == "chatgpt" and mode != "login":
+                write_layout_launch_snapshot(self.settings, self._snapshot_path)
             launch = build_process_launch(self.settings, mode, app_dir=self.app_dir,
                                           data_dir=self.data_dir, settings_file=self._snapshot_path, session_id=self.session_id)
             if not self.controller.start(mode, launch, auto_started=auto_started):
@@ -475,6 +592,7 @@ class WebApi:
 
     def _remove_snapshot(self):
         if self._snapshot_path is not None:
+            self._snapshot_path.with_suffix(".layout.json").unlink(missing_ok=True)
             self._snapshot_path.unlink(missing_ok=True)
             self._snapshot_path = None
 
