@@ -22,6 +22,7 @@ class WorkflowFrontendTests(unittest.TestCase):
             manager = SessionManager(app_dir=PROJECT_ROOT, data_dir=Path(directory))
             initial = manager._invoke("get_initial_state")["data"]
             manager._shutdown()
+        initial["capabilities"]["platform"] = "windows"
         initial["sessions"]["book-1"]["settings"]["image_folder"] = "D:/book-A/source"
         initial["sessions"]["book-1"]["settings"]["download_folder"] = "D:/book-A/output"
         bootstrap = r"""
@@ -75,6 +76,17 @@ class WorkflowFrontendTests(unittest.TestCase):
     def tearDown(self):
         self.page.close()
         self.assertEqual(self.errors, [])
+
+    def test_windows_snap_width_uses_only_the_native_titlebar(self):
+        page = self.page
+        page.wait_for_selector("body.windows-webview")
+        page.set_viewport_size({"width": 464, "height": 360})
+        self.assertFalse(page.locator(".titlebar").is_visible())
+        self.assertEqual(page.evaluate("getComputedStyle(document.body).paddingTop"), "0px")
+        for selector in ("#tab-book-4", "#account-select", "#stop", "#log"):
+            box = page.locator(selector).bounding_box()
+            self.assertGreaterEqual(box["x"], 0, selector)
+            self.assertLessEqual(box["x"] + box["width"], 464, selector)
 
     def test_quota_rows_update_in_background_book_without_switching(self):
         page = self.page

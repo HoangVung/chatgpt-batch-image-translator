@@ -186,6 +186,68 @@ class ResponseDetectionTests(unittest.TestCase):
         self.assertEqual(signature["count"], 0, signature)
         self.assertEqual(signature["last_len"], 0, signature)
 
+    def test_heading_only_transcription_advances_to_translation(self):
+        import run_chatgpt_batch_books34 as isolated
+        from types import SimpleNamespace
+
+        for worker in (self.worker, isolated):
+            with self.subTest(worker=worker.__name__):
+                self.page.set_content("""
+                    <main id="turns"></main>
+                    <form><div id="prompt-textarea" contenteditable="true"></div>
+                        <button data-testid="send-button">Send</button>
+                    </form>
+                    <script>
+                        window.prompts = [];
+                        document.querySelector('form').onsubmit = event => {
+                            event.preventDefault();
+                            const box = document.querySelector('#prompt-textarea');
+                            window.prompts.push(box.textContent);
+                            box.textContent = '';
+                            const answer = window.prompts.length === 1
+                                ? '<h2>第 一 编</h2><h3><strong>小试题引出的大定理</strong></h3>'
+                                : '<p>Phần thứ nhất</p>';
+                            document.querySelector('#turns').insertAdjacentHTML('beforeend',
+                                '<div style="display:contents" data-chatgpt-search-unit-key="turn:1:assistant">' +
+                                '<div style="display:contents" data-markdown-text-style="assistant-message">' +
+                                answer + '<button aria-label="Copy">Copy</button></div></div>');
+                        };
+                    </script>
+                """)
+                clock = SimpleNamespace(now=100)
+                clock.time = lambda: clock.now
+                clock.monotonic = clock.time
+
+                def advance(seconds):
+                    clock.now += seconds
+                    if clock.now > 150:
+                        self.fail("The worker stalled on a rendered heading")
+
+                with patch.object(worker, "time", clock), patch.object(worker, "sleep", side_effect=advance), \
+                     patch.object(worker, "wait_if_cloudflare"):
+                    self.assertTrue(worker.run_dich_step(self.page))
+                self.assertEqual(self.page.evaluate("window.prompts"), [worker.PROMPT_CHEP_LAI, worker.PROMPT_DICH])
+                snapshot = worker.get_assistant_response_snapshot(self.page)
+                self.assertEqual(snapshot["assistant"], ["第 一 编 小试题引出的大定理", "Phần thứ nhất"])
+
+    def test_shared_turn_headings_exclude_user_controls_and_hidden_content(self):
+        self.page.set_content("""
+            <main><div data-chatgpt-search-turn-key="turn-0">
+                <div data-markdown-text-style="user-message"><h2>chép lại nguyên văn</h2></div>
+                <h4 class="sr-only" data-conversation-role="assistant">ChatGPT said:</h4>
+                <div data-chatgpt-selection-message-id="answer">
+                    <div style="display:none"><h2>Hidden</h2></div>
+                    <button data-testid="user-feedback">Feedback</button>
+                </div>
+            </div></main>
+        """)
+        before = self.worker.get_assistant_response_signature(self.page)
+        self.assertEqual(before["count"], 0)
+        self.page.locator('[data-chatgpt-selection-message-id]').evaluate(
+            "el => el.insertAdjacentHTML('afterbegin', '<h2>第 一 编</h2><h3>小试题引出的大定理</h3>')"
+        )
+        self.assert_response("第 一 编 小试题引出的大定理")
+
     def test_current_chatgpt_transcription_and_follow_up_translation(self):
         self.page.set_content(f"""
             <main><div id="turns"><div id="first-turn" data-content-search-turn-key="fallback-turn-0">

@@ -13,6 +13,7 @@ from datetime import datetime
 from PIL import Image
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
 from progress_utils import FAILED_STATUSES, read_latest_progress
+from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot
 from browser_profiles import prepare_profile_dir
 from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
 import books34_composer as composer
@@ -1236,82 +1237,6 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
         sleep(3)
 
     raise Exception(f"Không gửi được prompt sau {max_send_attempts} lần: {last_error}")
-
-
-USER_MESSAGE_SELECTOR = (
-    '[data-message-author-role="user"], [data-turn="user"], '
-    '[data-testid*="user" i], user-query, .user-query, .user-message, '
-    '[data-chatgpt-search-unit-key$=":user"], [data-content-search-unit-key$=":user"]'
-)
-ASSISTANT_MESSAGE_SELECTOR = (
-    '[data-message-author-role="assistant"], [data-turn="assistant"], '
-    '[data-testid*="assistant" i], model-response, message-content, '
-    '.message-content, .model-response-text, '
-    '[data-chatgpt-search-unit-key$=":assistant"], '
-    '[data-content-search-unit-key$=":assistant"], '
-    '[data-markdown-text-style="assistant-message"]'
-)
-
-
-def get_assistant_response_snapshot(page):
-    """Read response content, keeping controls and empty wrappers out of the count."""
-    return page.evaluate(r"""
-            ({userSelector, assistantSelector}) => {
-                const ignoredSelector = userSelector + ', #prompt-textarea, textarea, ' +
-                    '[contenteditable="true"], .input-area-container, rich-textarea, ' +
-                    'button, [role="button"], [role="toolbar"], svg, script, style, ' +
-                    '[hidden], [aria-hidden="true"], .sr-only, nav, aside';
-                const visible = (node) => {
-                    const rect = node.getBoundingClientRect();
-                    const style = window.getComputedStyle(node);
-                    return rect.width > 0 && rect.height > 0 &&
-                        style.visibility !== 'hidden' && style.display !== 'none';
-                };
-                const readText = (node) => {
-                    if (node.closest(ignoredSelector) || !visible(node)) return '';
-                    const parts = [];
-                    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-                    let textNode;
-                    while ((textNode = walker.nextNode())) {
-                        const parent = textNode.parentElement;
-                        if (parent && !parent.closest(ignoredSelector) && visible(parent)) {
-                            parts.push(textNode.nodeValue);
-                        }
-                    }
-                    return parts.join(' ').replace(/\s+/g, ' ').trim();
-                };
-
-                // Include markdown even when an old/empty turn already matched.
-                // Assistant-named action buttons must never replace the answer.
-                // The current ChatGPT browser UI uses role-specific search units.
-                // Its search-turn wrapper contains BOTH user and assistant content.
-                const candidates = Array.from(document.querySelectorAll(
-                    assistantSelector + ', .markdown, ' +
-                    '[data-testid^="conversation-turn-"]'
-                ));
-                let entries = candidates.filter((node) => !node.querySelector(userSelector))
-                    .map((node) => ({node, text: readText(node)}))
-                    .filter((entry) => entry.text.length > 0);
-
-                // Keep the outer content-bearing response so tool cards and
-                // sibling paragraphs are retained and each turn is counted once.
-                entries = entries.filter((entry) => !entries.some(
-                    (other) => other !== entry && other.node.contains(entry.node)
-                ));
-                const notices = Array.from(document.querySelectorAll(
-                    '[role="alert"], [role="status"], [role="dialog"], [role="alertdialog"], ' +
-                    '[aria-live], [data-testid*="toast" i], [data-testid*="status" i], ' +
-                    '[data-testid*="rate-limit" i], [data-testid*="quota" i]'
-                )).filter(node => !node.querySelector(userSelector) && !node.closest(assistantSelector))
-                  .map(readText).filter(Boolean);
-
-                return {
-                    assistant: entries.map((entry) => entry.text),
-                    notices,
-                    diagnostics: {candidates: candidates.length, responses: entries.length}
-                };
-            }
-        """, {"userSelector": USER_MESSAGE_SELECTOR, "assistantSelector": ASSISTANT_MESSAGE_SELECTOR})
 
 
 def get_assistant_response_signature(page):

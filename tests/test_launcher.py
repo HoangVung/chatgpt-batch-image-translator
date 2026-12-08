@@ -172,7 +172,11 @@ class LauncherTests(unittest.TestCase):
         set_identity.assert_called_once_with()
         self.assertEqual(start_kwargs["icon"], str(webview_app.WINDOWS_ICON_FILE))
         self.assertNotIn("easy_drag", start_kwargs)
-        self.assertEqual(create_kwargs.get("easy_drag"), sys.platform != "darwin")
+        self.assertEqual(create_kwargs["easy_drag"], sys.platform not in {"win32", "darwin"})
+        self.assertEqual(create_kwargs["frameless"], sys.platform != "win32")
+        if sys.platform == "win32":
+            self.assertTrue(create_kwargs["resizable"])
+            self.assertLessEqual(create_kwargs["min_size"][0], 500)
 
     def test_webview_wires_taskbar_minimize_on_load_and_show(self):
         window = SimpleNamespace(events=SimpleNamespace(

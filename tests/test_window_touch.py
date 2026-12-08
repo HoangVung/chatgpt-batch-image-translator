@@ -27,6 +27,8 @@ class WindowTouchTests(unittest.TestCase):
             finally:
                 manager._shutdown()
 
+        # This gesture belongs to the custom titlebar on frameless platforms.
+        initial["capabilities"]["platform"] = "macos"
         page = self.browser.new_page(has_touch=True, viewport={"width": 1180, "height": 700})
         self.addCleanup(page.close)
         errors = []

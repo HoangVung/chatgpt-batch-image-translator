@@ -1338,24 +1338,19 @@ select {
 }
 *::-webkit-scrollbar-track { background: transparent; }
 
-/* When running inside pywebview with frameless=False fallback (older
-   test harnesses), hide our custom titlebar to avoid double chrome. */
-body.no-custom-chrome .titlebar { display: none; }
-body.no-custom-chrome { padding-top: 0; }
+/* Windows owns the caption buttons, including the Snap Layouts flyout. */
+body.no-custom-chrome .titlebar,
+body.windows-webview .titlebar { display: none; }
+body.no-custom-chrome,
+body.windows-webview { padding-top: 0; }
 
 /* Restore Liquid Glass on Windows using the shared light/dark surface tokens.
-   Limit blur to the panels: keep the ambient layers hidden and the fixed
-   titlebar painted so scrolling does not stack its blur over the panel blur.
+   Limit blur to the panels and keep the ambient layers hidden.
    The body gradients provide a static backdrop; controls and log text do not
    add nested filters. Reduced-transparency and unsupported-filter fallbacks
    above still apply. */
 body.windows-webview { --blur-panel: 16px; }
 body.windows-webview .ambient { display: none; }
-body.windows-webview .titlebar {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: linear-gradient(180deg, var(--bg-panel-strong), var(--bg-panel));
-}
 
 /* Compact batch controls follow the workspace cards in normal document flow. */
 .visually-hidden {

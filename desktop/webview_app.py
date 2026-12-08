@@ -180,19 +180,21 @@ def run_webview() -> None:
         api = SessionManager()
         bridge = WebBridge(api)
         set_windows_app_user_model_id()
+        # Use the system caption so Windows can offer Snap Layouts on hover.
+        native_caption = sys.platform == "win32"
         window = webview.create_window(
             "ChatGPT Batch Translator",
             url=str(UI_ENTRYPOINT),
             js_api=bridge,
             width=1180,
             height=820,
-            min_size=(900, 620),
+            min_size=(480, 400) if native_caption else (900, 620),
             resizable=True,
-            frameless=True,
+            frameless=not native_caption,
             background_color="#E8EEF7",
             vibrancy=sys.platform == "darwin",
             text_select=True,
-            easy_drag=sys.platform != "darwin",
+            easy_drag=not native_caption and sys.platform != "darwin",
         )
         if window is None:
             raise RuntimeError("pywebview did not create a window")
@@ -221,8 +223,6 @@ def run_webview() -> None:
         if hasattr(window.events, "closing"):
             window.events.closing += api._confirm_close
         icon = str(WINDOWS_ICON_FILE) if WINDOWS_ICON_FILE.is_file() else None
-        # easy_drag=True lets the user drag the frameless window from any empty
-        # chrome region. Buttons/inputs opt out via [data-window-drag="no"].
         webview.start(
             http_server=True,
             private_mode=True,
