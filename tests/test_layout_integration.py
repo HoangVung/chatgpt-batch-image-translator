@@ -69,6 +69,7 @@ class WorkerLayoutMixin:
             "try_create_image": self._record("create", "generated-image"),
             "download_image": self._download,
             "download_gemini_image": self._download_gemini,
+            "gemini_web": SimpleNamespace(prepare_image=self._record("prepare_gemini")),
             "write_progress": self._write_progress,
         }
         isolated = ast.Module(body=functions, type_ignores=[])
