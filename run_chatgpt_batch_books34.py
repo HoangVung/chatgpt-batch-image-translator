@@ -1909,7 +1909,9 @@ def download_image(page, url, path):
     print(f"→ Tải ảnh vào: {path}")
     if url.startswith(png_attachments.PREFIX):
         print("→ Tải tệp PNG đính kèm trong phản hồi ChatGPT")
-        methods = [("tệp PNG đính kèm", lambda: png_attachments.download(page, url))]
+        methods = png_attachments.download_methods(
+            page, url, fetch_image_in_browser, fetch_image_with_session, read_loaded_image
+        )
     else:
         methods = [("trình duyệt", lambda: fetch_image_in_browser(page, url))]
         if url.startswith(("https://", "http://")):
@@ -1923,9 +1925,11 @@ def download_image(page, url, path):
         except Exception as exc:
             # Do not print signed image URLs or entire browser/network error stacks.
             errors.append(f"{label}: {type(exc).__name__}")
-            print(f"⚠ Không lấy được ảnh qua {label} ({type(exc).__name__}), thử cách tiếp theo")
+            print(f"⚠ Không lấy được ảnh qua {label} ({type(exc).__name__})")
             continue
 
+        if errors:
+            print(f"✓ Đã lấy được ảnh dự phòng qua {label}")
         destination = Path(path)
         temp_path = destination.with_name(destination.name + ".part")
         try:

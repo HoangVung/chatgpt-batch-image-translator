@@ -376,6 +376,56 @@ class ImageResultTests(unittest.TestCase):
                 self.assert_saved_png()
                 self.destination.unlink()
 
+    def test_png_timeout_uses_direct_file_before_smaller_preview(self):
+        import png_attachments
+        import run_chatgpt_batch_books34 as other
+        self.show(f"""<article data-turn="assistant">
+            <img src="{image_url(size=(100,120))}">
+            <a href="{image_url()}" download="page.png" onclick="event.preventDefault()">Download PNG</a>
+        </article>""")
+        for worker in (self.worker, other):
+            with self.subTest(worker=worker.__name__), patch.object(png_attachments, "DOWNLOAD_TIMEOUT_MS", 350):
+                key = worker.get_latest_new_image(self.page, [])
+                worker.download_image(self.page, key, self.destination)
+                self.assert_saved_png()
+                self.destination.unlink()
+
+    def test_png_timeout_opens_viewer_with_or_without_download_button(self):
+        import png_attachments
+        for button in (True, False):
+            with self.subTest(button=button), patch.object(png_attachments, "DOWNLOAD_TIMEOUT_MS", 500):
+                self.show(f"""<article data-turn="assistant">
+                    <button onclick="document.querySelector('dialog').showModal()">page.png</button>
+                </article>
+                <dialog><img src="{image_url(size=(200,300))}">
+                <button style="display:{'block' if button else 'none'}"
+                    onclick="const a=document.createElement('a'); a.download='page.png';
+                      a.href='{image_url()}'; a.click()">Tải xuống</button></dialog>""")
+                key = self.worker.get_latest_new_image(self.page, [])
+                self.worker.download_image(self.page, key, self.destination)
+                self.assert_saved_png((320,240) if button else (200,300))
+                self.destination.unlink()
+
+    def test_png_timeout_uses_only_unambiguous_current_assistant_image(self):
+        import png_attachments
+        self.destination.parent.mkdir()
+        for count in (0, 1, 2):
+            with self.subTest(count=count), patch.object(png_attachments, "DOWNLOAD_TIMEOUT_MS", 350):
+                previews = ''.join(f'<img src="{image_url(size=(320+i,240))}">' for i in range(count))
+                self.show(f"""<article data-turn="assistant"><img src="{image_url(size=(190,200))}"></article>
+                    <article data-turn="user"><img src="{image_url(size=(210,300))}"></article>
+                    <article data-turn="assistant">{previews}<button>page.png</button></article>""")
+                key = self.worker.get_latest_new_image(self.page, [])
+                if count == 1:
+                    self.worker.download_image(self.page, key, self.destination)
+                    self.assert_saved_png()
+                else:
+                    self.destination.write_bytes(b"existing")
+                    with self.assertRaises(RuntimeError):
+                        self.worker.download_image(self.page, key, self.destination)
+                    self.assertEqual(self.destination.read_bytes(), b"existing")
+                self.destination.unlink()
+
     def test_attachment_only_and_invalid_download(self):
         self.show(f"""<article data-turn="assistant">
             <button onclick="const a=document.createElement('a'); a.download='page.PNG';
