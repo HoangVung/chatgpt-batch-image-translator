@@ -168,6 +168,31 @@ class GeminiWebTests(unittest.TestCase):
                 self.assertEqual(len(worker.read_latest_status()), count)
             self.assertEqual(worker.launch_persistent_context.call_count, 3)
 
+    def test_usage_during_upload_restarts_in_empty_chat_before_first_prompt(self):
+        self.page.evaluate("""() => {
+            const attach = photo.onchange;
+            photo.onchange = () => {
+                attach();
+                history.pushState({}, '', '/usage');
+            };
+        }""")
+        with patch.object(g, "upload", wraps=g.upload) as upload:
+            g.prepare_image(self.page, self.source)
+            self.assertEqual(upload.call_count, 2)
+        self.assertEqual(self.page.evaluate("sent"), [])
+        self.assertEqual(g.attachment_count(self.page), 1)
+        self.assertEqual(self.page.locator("#mode").inner_text(), "Neon")
+
+    def test_repeated_usage_during_upload_stops_before_first_prompt(self):
+        def redirect(page, source):
+            page.evaluate("history.pushState({}, '', '/usage')")
+
+        with patch.object(g, "upload", side_effect=redirect) as upload:
+            with self.assertRaisesRegex(g.Paused, "tiếp tục chuyển"):
+                g.prepare_image(self.page, self.source)
+            self.assertEqual(upload.call_count, 2)
+        self.assertEqual(self.page.evaluate("sent"), [])
+
     def test_usage_redirect_recovers_same_image_turn_without_resending(self):
         chat = g.URL + "/book-page-3"
         result = image_url(size=(400, 300))

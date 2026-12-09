@@ -145,6 +145,31 @@ def wait_empty_chat(page, timeout, *, clicked=False):
     raise Error("chưa xác nhận được cuộc trò chuyện trống")
 
 
+def prepare_image(page, source):
+    """Recover a Usage redirect only before the first prompt is sent."""
+    initial = urlparse(page.url)
+    account = re.match(r"^/u/\d+/", initial.path)
+    target = f"https://gemini.google.com{account.group()}app" if account else URL
+    for attempt in range(2):
+        try:
+            new_chat(page)
+            upload(page, source)
+            wait_attached(page)
+            guard(page, "Tải lên")
+            return
+        except (Paused, Error) as exc:
+            current = urlparse(page.url)
+            if (current.scheme != "https" or current.netloc != "gemini.google.com"
+                    or not re.fullmatch(r"/(?:u/\d+/)?usage/?", current.path)):
+                raise
+            check_stop_requested()
+            if attempt:
+                raise Paused("Tải lên • Gemini tiếp tục chuyển sang trang hạn mức") from exc
+            print("Gemini • chuyển sang trang hạn mức trước khi gửi • mở lại chat và tải lại ảnh một lần")
+            page.goto(target, wait_until="domcontentloaded", timeout=60000)
+            wait_empty_chat(page, 30, clicked=True)
+
+
 def upload(page, source):
     guard(page, "Tải lên")
     picker = page.locator('input[type=file][accept*="image" i], input[type=file]:not([accept])')

@@ -1958,9 +1958,12 @@ def process_one(page, image_indices, img):
         except Exception:
             pass
 
-    reset_chat(page)
-    upload_image(page, img)
-    wait_upload_attached(page, timeout=90)
+    if SERVICE == "gemini":
+        gemini_web.prepare_image(page, img)
+    else:
+        reset_chat(page)
+        upload_image(page, img)
+        wait_upload_attached(page, timeout=90)
 
     if not run_dich_step(page):
         raise RuntimeError("Hết thời gian chờ phản hồi ở bước Dịch.")
