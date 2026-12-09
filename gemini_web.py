@@ -11,6 +11,7 @@ from worker_control import check_stop_requested, cooperative_sleep as sleep
 
 URL = "https://gemini.google.com/app"
 DEFAULT_MODEL = "Neon"
+CONFIRM_SECONDS = 45
 MODEL_MENU = 'button[data-test-id="bard-mode-menu-button"]:visible'
 IMAGE_PROMPT = ("Hãy tạo một hình ảnh mới từ ảnh gốc đã tải lên. Thay chữ trong ảnh bằng bản dịch "
                 "tiếng Việt ở trên, giữ nguyên bố cục, màu sắc và hình minh họa. Trả về hình ảnh.")
@@ -247,9 +248,9 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
     else:
         raise Paused(f"{stage} • nút gửi chưa sẵn sàng")
     chat = urlparse(page.url)
-    can_restore = image and re.fullmatch(r"/(?:u/\d+/)?app/[\w-]+/?", chat.path)
+    can_restore = re.fullmatch(r"/(?:u/\d+/)?app/[\w-]+/?", chat.path)
     try:
-        send.press("Enter", timeout=5000)
+        send.click(timeout=5000)
     except Error as exc:
         print(f"Gemini • chưa xác nhận được nút gửi ({type(exc).__name__})")
         # A timeout may happen after dispatch. Observe, never submit twice.
@@ -271,14 +272,23 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
             last = None
             continue
         guard(page, stage)
-        if restored and urlparse(page.url).path != chat.path:
+        if can_restore and urlparse(page.url).path != chat.path:
             raise Paused(f"{stage} • không khôi phục được đúng cuộc trò chuyện")
         now = time.monotonic()
-        if users.count() > u + 1 or turns.count() > n + 1:
+        user_count = users.count()
+        if user_count > u + 1 or turns.count() > n + 1:
             raise Paused(f"{stage} • có lượt ngoài dự kiến")
-        if users.count() != u + 1 or prompt not in users.last.inner_text():
-            if now - confirm_since > 45:
-                break
+        if user_count != u + 1 or prompt not in users.last.inner_text():
+            if now - confirm_since > CONFIRM_SECONDS:
+                if (can_restore and not restored and user_count == u and turns.count() == n
+                        and not page.locator(BUSY).count()):
+                    print(f"Gemini • {stage} • mở lại đúng chat để kiểm tra lệnh đã gửi")
+                    page.goto(chat.geturl(), wait_until="domcontentloaded", timeout=30000)
+                    restored = True
+                    confirm_since = time.monotonic()
+                    continue
+                raise Paused(f"{stage} • chưa xác nhận được lệnh mới ({user_count}/{u + 1} lệnh, "
+                             f"{turns.count()} phản hồi), đã dừng để tránh gửi trùng")
         elif turns.count() == n + 1:
             turn = turns.last
             # Thinking summaries can precede an empty answer for several seconds.

@@ -222,6 +222,33 @@ class GeminiWebTests(unittest.TestCase):
                 g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1)
             navigate.assert_called_once()
 
+    def test_translation_click_works_when_enter_is_intercepted(self):
+        self.page.evaluate("""() => {
+            send.addEventListener('keydown', e => e.preventDefault());
+            sent.push('copy');
+            document.body.insertAdjacentHTML('beforeend',
+                '<user-query>copy</user-query><model-response>Garden</model-response>');
+        }""")
+        result = g.submit(self.page, worker.PROMPT_DICH, "Dịch", timeout=5, stable=.1)
+        self.assertEqual(result, "Khu vườn")
+        self.assertEqual(self.page.evaluate("sent"), ["copy", worker.PROMPT_DICH])
+
+    def test_missing_translation_turn_reopens_chat_without_another_click(self):
+        chat = g.URL + "/page14"
+        prior = '<user-query>copy</user-query><model-response>Garden</model-response>'
+        self.page.evaluate("""([url, prior]) => {
+            history.replaceState({}, '', url);
+            document.body.insertAdjacentHTML('beforeend', prior);
+            send.onclick = () => sessionStorage.setItem('sends', Number(sessionStorage.getItem('sends')) + 1);
+        }""", [chat, prior])
+        self.page.route(chat, lambda route: route.fulfill(
+            content_type="text/html; charset=utf-8",
+            body=prior + f'<user-query>{worker.PROMPT_DICH}</user-query><model-response>Khu vườn</model-response>'))
+        with patch.object(g, "CONFIRM_SECONDS", .2):
+            result = g.submit(self.page, worker.PROMPT_DICH, "Dịch", timeout=6, stable=.1)
+        self.assertEqual(result, "Khu vườn")
+        self.assertEqual(self.page.evaluate("sessionStorage.getItem('sends')"), "1")
+
     def test_unconfirmed_submit_is_never_repeated(self):
         self.page.evaluate("() => {send.onclick=()=>sent.push('once')}")
         with self.assertRaisesRegex(g.Paused, "tránh gửi trùng"):
