@@ -133,6 +133,31 @@ class LoginReadinessBrowserTests(unittest.TestCase):
                 self.page.set_content(READY + f'<{tag} href="#"><span>{label}</span></{tag}>')
                 self.assertTrue(WORKER.has_signin_prompt(self.page))
 
+    def test_gemini_onboarding_button_does_not_block_signed_in_composer(self):
+        for label in ("Get started", "Bắt đầu"):
+            with self.subTest(label=label):
+                self.page.goto("https://gemini.google.com/app")
+                self.page.set_content(
+                    f'<rich-textarea><div contenteditable="true"></div></rich-textarea>'
+                    f'<button>{label}</button>'
+                    '<a href="https://accounts.google.com/SignOutOptions">Account</a>')
+                with patch.object(WORKER.time, "monotonic", side_effect=lambda: self.clock.now), \
+                     patch.object(WORKER, "sleep", side_effect=self.clock.advance), \
+                     patch.object(WORKER, "check_stop_requested"):
+                    self.assertTrue(WORKER.wait_signed_in_session(self.page, service="gemini", timeout=8))
+                WORKER.gemini_web.guard(self.page, "ready")
+
+    def test_gemini_actual_signin_still_blocks_guest_composer(self):
+        self.page.goto("https://gemini.google.com/app")
+        for control in ('<button aria-label="Đăng nhập"></button>',
+                        '<a href="https://accounts.google.com/ServiceLogin">Bắt đầu</a>'):
+            with self.subTest(control=control):
+                self.page.set_content(
+                    '<rich-textarea><div contenteditable="true"></div></rich-textarea>' + control)
+                self.assertTrue(WORKER.has_signin_prompt(self.page, service="gemini"))
+                with self.assertRaises(WORKER.gemini_web.Paused):
+                    WORKER.gemini_web.guard(self.page, "guest")
+
     def test_worker_viewport_keeps_account_menu_inside_resized_window(self):
         def launch(**options):
             options["headless"] = True

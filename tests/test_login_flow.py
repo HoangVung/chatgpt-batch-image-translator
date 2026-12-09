@@ -36,6 +36,12 @@ class Locator:
     def nth(self, index):
         return Locator(self.page, self.selector, index)
 
+    def or_(self, other):
+        return other if self.selector == "mock-missing-role" else self
+
+    def filter(self, *, visible=False):
+        return self
+
     def count(self):
         state = self.page.state()
         if self.selector == "body":
@@ -69,6 +75,10 @@ class Page:
 
     def goto(self, url, **kwargs):
         self.url = url
+
+    def get_by_role(self, role, *, name):
+        selector = self.signin_selector if role == "button" else "mock-missing-role"
+        return self.locator(selector)
 
     def locator(self, selector):
         return Locator(self, selector)

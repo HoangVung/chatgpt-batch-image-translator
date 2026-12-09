@@ -98,12 +98,24 @@ def check_usage(page, stage):
                 pass
 
 
+def has_signin_control(page):
+    # "Get started" / "Bắt đầu" can be an onboarding CTA in a signed-in
+    # composer. Only block on a genuine sign-in control or Google auth link.
+    label = re.compile(r"^(?:sign in|log in|đăng nhập)$", re.I)
+    role_signin = page.get_by_role("link", name=label).or_(
+        page.get_by_role("button", name=label)).filter(visible=True)
+    return bool(role_signin.count() or page.locator(
+        '.sign-in-button:visible, '
+        'a[href^="https://accounts.google.com/ServiceLogin" i]:visible, '
+        'a[href^="https://accounts.google.com/signin" i]:visible, '
+        'a[href^="https://accounts.google.com/v3/signin" i]:visible'
+    ).count())
+
+
 def guard(page, stage, *, allow_usage=False):
     check_stop_requested()
     url = urlparse(page.url)
-    if url.hostname != "gemini.google.com" or page.get_by_role(
-            "link", name=re.compile(r"^(sign in|đăng nhập)$", re.I)).or_(
-            page.get_by_role("button", name=re.compile(r"^(sign in|đăng nhập)$", re.I))).count():
+    if url.hostname != "gemini.google.com" or has_signin_control(page):
         raise Paused(f"{stage} • cần đăng nhập lại Google")
     alerts = " ".join(page.locator('[role=alert]:visible, [role=status]:visible, '
                                    'mat-snack-bar-container:visible, [role=dialog]:visible').all_inner_texts())

@@ -686,31 +686,15 @@ def login_if_needed(page, service=SERVICE):
 
 def has_signin_prompt(page, service="chatgpt"):
 
-    signin_selectors = (
-        [
-            '.sign-in-button',
-            'a:has-text("Sign in")',
-            'button:has-text("Sign in")',
-            'a:has-text("Đăng nhập")',
-            'button:has-text("Đăng nhập")',
-            'a:has-text("Get started")',
-            'button:has-text("Get started")',
-            'a:has-text("Bắt đầu")',
-            'button:has-text("Bắt đầu")',
-        ]
-        if service == "gemini"
-        else [
-            'a:has-text("Log in")',
-            'button:has-text("Log in")',
-            'a:has-text("Sign in")',
-            'button:has-text("Sign in")',
-            'a:has-text("Đăng nhập")',
-            'button:has-text("Đăng nhập")',
-        ]
-    )
-    signin_labels = {"log in", "sign in", "đăng nhập"}
     if service == "gemini":
-        signin_labels.update({"get started", "bắt đầu"})
+        return gemini_web.has_signin_control(page)
+
+    signin_selectors = [
+        'a:has-text("Log in")', 'button:has-text("Log in")',
+        'a:has-text("Sign in")', 'button:has-text("Sign in")',
+        'a:has-text("Đăng nhập")', 'button:has-text("Đăng nhập")',
+    ]
+    signin_labels = {"log in", "sign in", "đăng nhập"}
     for selector in signin_selectors:
         try:
             matches = page.locator(selector)
