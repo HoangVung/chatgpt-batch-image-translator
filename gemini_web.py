@@ -32,21 +32,28 @@ class Paused(RuntimeError):
     """Keep the image pending and prevent automatic resubmission."""
 
 
-def guard(page, stage):
+def guard(page, stage, *, allow_usage=False):
     check_stop_requested()
     url = urlparse(page.url)
     if url.hostname != "gemini.google.com" or page.get_by_role(
             "link", name=re.compile(r"^(sign in|đăng nhập)$", re.I)).or_(
             page.get_by_role("button", name=re.compile(r"^(sign in|đăng nhập)$", re.I))).count():
         raise Paused(f"{stage} • cần đăng nhập lại Google")
-    if not re.match(r"^/(?:u/\d+/)?app(?:/|$)", url.path):
-        raise Paused(f"{stage} • trang hiện tại không còn là cuộc trò chuyện Gemini")
     alerts = " ".join(page.locator('[role=alert]:visible, [role=status]:visible, '
                                    'mat-snack-bar-container:visible, [role=dialog]:visible').all_inner_texts())
     if LIMIT.search(alerts):
         raise Paused(f"{stage} • Gemini đã hết lượt")
     if re.search(r"unusual (?:traffic|activity)|lưu lượng truy cập bất thường|verify you are human|xác minh bạn là người", alerts, re.I):
         raise Paused(f"{stage} • Google yêu cầu xác minh")
+    # Playwright may deliver a navigation event during any of the checks above.
+    url = urlparse(page.url)
+    if url.scheme != "https" or url.netloc != "gemini.google.com":
+        raise Paused(f"{stage} • cần đăng nhập lại Google")
+    if allow_usage and re.fullmatch(r"/(?:u/\d+/)?usage/?", url.path):
+        return url
+    if not re.match(r"^/(?:u/\d+/)?app(?:/|$)", url.path):
+        raise Paused(f"{stage} • trang hiện tại không còn là cuộc trò chuyện Gemini")
+    return url
 
 
 def select_model(page):
@@ -259,9 +266,8 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
     restored = False
     last, since = None, start
     while time.monotonic() - start < timeout:
-        current = urlparse(page.url)
-        if (can_restore and current.netloc == chat.netloc and current.scheme == chat.scheme
-                and re.fullmatch(r"/(?:u/\d+/)?usage/?", current.path)):
+        current = guard(page, stage, allow_usage=bool(can_restore))
+        if can_restore and re.fullmatch(r"/(?:u/\d+/)?usage/?", current.path):
             check_stop_requested()
             if restored:
                 raise Paused(f"{stage} • Gemini tiếp tục chuyển sang trang hạn mức")
@@ -271,14 +277,17 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
             confirm_since = time.monotonic()
             last = None
             continue
-        guard(page, stage)
-        if can_restore and urlparse(page.url).path != chat.path:
+        if can_restore and current.path != chat.path:
             raise Paused(f"{stage} • không khôi phục được đúng cuộc trò chuyện")
         now = time.monotonic()
         user_count = users.count()
         if user_count > u + 1 or turns.count() > n + 1:
             raise Paused(f"{stage} • có lượt ngoài dự kiến")
-        if user_count != u + 1 or prompt not in users.last.inner_text():
+        queries = users.all_inner_texts()
+        if can_restore and urlparse(page.url).path != current.path:
+            continue
+        if user_count != u + 1 or len(queries) != u + 1 or prompt not in queries[-1]:
+            last = None
             if now - confirm_since > CONFIRM_SECONDS:
                 if (can_restore and not restored and user_count == u and turns.count() == n
                         and not page.locator(BUSY).count()):
@@ -302,6 +311,8 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
             if busy or state != last:
                 last, since = state, now
             elif now - since >= stable:
+                if can_restore and urlparse(page.url).path != current.path:
+                    continue
                 if len(urls) > 1:
                     raise Paused(f"{stage} • có nhiều ảnh kết quả")
                 if urls:

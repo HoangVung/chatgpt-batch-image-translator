@@ -209,6 +209,33 @@ class GeminiWebTests(unittest.TestCase):
         self.assertEqual(self.page.url, chat)
         self.assertEqual(self.page.evaluate("sessionStorage.getItem('sends')"), "1")
 
+    def test_usage_during_guard_recovers_translation_without_resending(self):
+        chat = g.URL + "/page14"
+        prior = '<user-query>copy</user-query><model-response>Garden</model-response>'
+        self.page.evaluate("""([url, prior]) => {
+            history.replaceState({}, '', url);
+            document.body.insertAdjacentHTML('beforeend', prior);
+            send.onclick = () => sessionStorage.setItem('sends', Number(sessionStorage.getItem('sends')) + 1);
+        }""", [chat, prior])
+        self.page.route(chat, lambda route: route.fulfill(
+            content_type="text/html; charset=utf-8",
+            body=prior + f'<user-query>{worker.PROMPT_DICH}</user-query><model-response>Khu vườn</model-response>'))
+        locator = self.page.locator
+        redirected = False
+
+        def redirect_during_alert_check(selector, **kwargs):
+            nonlocal redirected
+            if selector.startswith('[role=alert]') and not redirected and self.page.evaluate("sessionStorage.sends"):
+                self.page.evaluate("history.pushState({}, '', '/usage')")
+                redirected = True
+            return locator(selector, **kwargs)
+
+        with patch.object(self.page, "locator", side_effect=redirect_during_alert_check):
+            result = g.submit(self.page, worker.PROMPT_DICH, "Dịch", timeout=6, stable=.1)
+        self.assertTrue(redirected)
+        self.assertEqual(result, "Khu vườn")
+        self.assertEqual(self.page.evaluate("sessionStorage.sends"), "1")
+
     def test_repeated_usage_redirect_pauses_after_one_recovery(self):
         chat = g.URL + "/book-page-3"
         self.page.evaluate("""url => {
