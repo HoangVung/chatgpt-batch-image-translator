@@ -69,7 +69,13 @@ Với mỗi ảnh, app sẽ:
 5. Gửi prompt `dịch bản chép lại`.
 6. Đợi bản dịch.
 7. Gửi prompt `Tạo ảnh với bản dịch`.
-8. Tải ảnh kết quả về thư mục output (tự động fallback qua nhiều cơ chế tải nếu ảnh bị bảo vệ hoặc cần phiên đăng nhập).
+8. Tải ảnh kết quả về thư mục output.
+
+### Dùng Gemini Web với Neon
+
+Chọn **Google Gemini** trong sách cần chạy rồi bấm **Đăng nhập · Gemini Neon**. Có thể chọn thư mục hồ sơ Gemini đã đăng nhập ở mục hồ sơ trình duyệt. Lệnh thứ ba yêu cầu Gemini tạo ảnh mới với bản dịch tiếng Việt và giữ bố cục gốc ngay trong khung chat. Ứng dụng tự chọn **Neon** khi mở chat mới cho mỗi ảnh. Cả ba lệnh dùng chung cuộc trò chuyện trên Gemini Web. Không cần khóa API. Các sách còn lại giữ dịch vụ đã chọn.
+
+Ứng dụng chỉ lưu bản tải đầy đủ sau khi kiểm tra và chuyển thành PNG. Nếu không thể chọn Neon, hết lượt, chưa rõ lệnh đã gửi hay chưa hoặc tải ảnh thất bại, lô sẽ dừng. Xem lý do và tên ảnh trong nhật ký. Kiểm tra cuộc trò chuyện trước khi chạy lại vì lần chạy mới sẽ bắt đầu bằng một chat mới. Nếu cần đăng nhập lại, mở phiên đăng nhập trước khi chạy tiếp. Khi chạy lại một ảnh đã có kết quả, bản cũ được giữ cho tới khi bản mới hợp lệ.
 
 Tên đầu ra bao gồm cả hai số của file nguồn để không ghi đè giữa các ảnh. Ví dụ: `73_129.jpg` được lưu là `00073_00129VN.png`.
 Kết quả theo tên cũ như `00073VN.png` chỉ được tiếp tục nhận diện khi thư mục nguồn có đúng một ảnh của trang đó; các trang có nhiều ảnh sẽ được xử lý lại để tạo tên mới, tránh nhầm kết quả cũ.
@@ -271,7 +277,9 @@ For each image, the app will:
 5. Send the prompt `dịch bản chép lại`.
 6. Wait for the translation.
 7. Send the prompt `Tạo ảnh với bản dịch`.
-8. Download the generated image to the output folder (with multi-stage download fallbacks).
+8. Download the generated image to the output folder.
+
+For Gemini Web, select **Google Gemini** per book and sign in to its dedicated Google profile. Each image starts a new chat with **Neon** selected. All three prompts stay in that chat. Only a validated full-size download is saved as PNG. If Neon is unavailable, a limit is reached, submission is uncertain or the download fails, check the log and the conversation before restarting the book. Restarting creates a new chat.
 
 Output names include both source numbers to avoid collisions. For example, `73_129.jpg` is saved as `00073_00129VN.png`.
 Legacy output names such as `00073VN.png` are reused only when the input has exactly one image for that page; pages with multiple images are processed again under their unique names to avoid treating an ambiguous legacy result as complete.

@@ -26,6 +26,8 @@ def verify(executable):
         try:
             for name in WORKFLOW_IDS:
                 settings = make_default_settings(base / name)
+                if name in ("book-2", "book-4"):
+                    settings.update(service="gemini", profile_dir=settings["gemini_profile_dir"])
                 source = Path(settings["image_folder"])
                 source.mkdir(parents=True)
                 snapshot = write_launch_snapshot(settings, base / "snapshots")

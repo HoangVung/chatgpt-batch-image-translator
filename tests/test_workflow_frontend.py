@@ -356,6 +356,8 @@ class WorkflowFrontendTests(unittest.TestCase):
         self.assertEqual(page.locator('#tab-book-1').get_attribute('aria-selected'), 'true')
         page.locator('#tab-book-2').click()
         page.locator('#service').select_option('gemini')
+        self.assertTrue(page.locator('#gemini-login').is_visible())
+        self.assertFalse(page.locator('#fallback').locator('..').is_visible())
         self.assertIn('Google Gemini', second.text_content())
         self.assertNotIn('Demo-Personal', second.text_content())
         self.assertIn('Tài khoản hiện tại: Demo-Personal', first.text_content())

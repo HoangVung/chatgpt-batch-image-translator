@@ -334,6 +334,7 @@ class DesktopControllerTests(unittest.TestCase):
                 ),
                 "waiting_quota",
             ),
+            (5, full_success_result(job={"state": "gemini_paused", "waiting_image": "one.png"}), "gemini_paused"),
             (1, None, "done"),
         )
         for exit_code, result, expected in cases:

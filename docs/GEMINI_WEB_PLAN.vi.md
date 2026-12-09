@@ -1,8 +1,16 @@
 # Kế hoạch hoàn thiện luồng tạo ảnh bằng Gemini Web
 
-Ngày lập 09/12/2026 · Nhánh `codex/gemini-web` · Trạng thái **đã khảo sát, chưa triển khai**.
+Ngày lập 09/12/2026 · Nhánh `codex/gemini-web` · Trạng thái **đã triển khai trên nhánh riêng**.
 
-Mốc đóng băng cục bộ của `main` là `2fe116d64c77b1a638929fc217bc83a2a93e723b`, gắn thẻ `freeze/main-before-gemini-web-20261209`. Bản kế hoạch này chỉ bổ sung tài liệu.
+Mốc đóng băng cục bộ của `main` là `2fe116d64c77b1a638929fc217bc83a2a93e723b`, gắn thẻ `freeze/main-before-gemini-web-20261209`. Phần khảo sát và kế hoạch bên dưới mô tả thời điểm trước khi triển khai.
+
+## Kết quả triển khai
+
+- Dùng `gemini_web.py` cho cả bốn sách. Giao diện chính có nút **Đăng nhập · Gemini Neon** riêng từng sách. Khi bắt đầu ảnh, worker kiểm tra phiên, chat trống và mô hình Neon.
+- Gửi trực tiếp ba lệnh trong cùng chat. Khi thử trên Web, lệnh ngắn ở bước 5 có lần chỉ nhận được văn bản. Lệnh `IMAGE_PROMPT` yêu cầu rõ ảnh mới với chữ Việt và giữ bố cục. Gemini đã tạo ảnh ngay trong chat. Ứng dụng không mở công cụ tạo ảnh và không tự gửi lại lệnh.
+- Tách phần trả lời khỏi dòng mô tả quá trình suy nghĩ. Nhận diện ảnh kết quả nằm trong nút xem ảnh của Gemini, tải bản đầy đủ và kiểm tra PNG trước khi thay tệp. Nếu cần can thiệp, worker trả mã 5 và giữ tên ảnh đang dở.
+- Thử thực tế trên giao diện tiếng Việt với ảnh mẫu “The Little Garden”. Đã tải được PNG 2496 × 1664 có tiêu đề “KHU VƯỜN NHỎ”, câu dịch và ba bông hoa. Không dùng ảnh sách cá nhân. Các tình huống hết lượt, ảnh đến muộn, lỗi tải, lô ba ảnh cỡ hai và chạy tiếp được thử bằng dữ liệu mô phỏng.
+- Chưa thử bốn phiên đăng nhập thật đồng thời, giao diện Gemini tiếng Anh trên tài khoản thật hoặc sách có bố cục phức tạp.
 
 ## Trải nghiệm cần giữ
 

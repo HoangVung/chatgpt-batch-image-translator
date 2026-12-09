@@ -1,0 +1,162 @@
+"""Offline Gemini Web regressions, all page requests intercepted."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+import gemini_web as g
+import run_chatgpt_batch as worker
+from test_image_results import image_url, image_bytes
+
+
+class GeminiWebTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.pw.stop)
+        cls.browser = cls.pw.chromium.launch(headless=True, executable_path=os.getenv("BATCH_TEST_BROWSER"))
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.page = self.browser.new_page()
+        self.addCleanup(self.page.close)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.source = self.root / "1_001.png"
+        self.source.write_bytes(image_bytes())
+        self.dest = self.root / "00001_00001VN.png"
+        self.html = """
+        <style>model-response,user-query,.ql-editor{display:block;min-height:30px}</style>
+        <input-area-v2><div class="ql-editor" contenteditable="true"></div>
+        <input type="file" accept=".txt"><input id="photo" type="file" accept="image/*,video/*">
+        <button data-test-id="bard-mode-menu-button" id="mode" onclick="options.hidden=false">Hydrogen</button>
+        <div id="options" role="menu" hidden><button onclick="mode.textContent='Neon';options.hidden=true">Neon</button></div>
+        <button aria-label="Uploads and tools" onclick="art.hidden=false">+</button>
+        <button id="art" hidden onclick="this.innerText='Deselect Images'">Create images</button>
+        <button aria-label="Gửi tin nhắn" id="send">Send</button></input-area-v2>
+        <script>
+        window.sent=[];
+        photo.onchange=()=>{let im=new Image();im.src=URL.createObjectURL(photo.files[0]);photo.after(im)};
+        send.onclick=()=>{
+          let editor=document.querySelector('.ql-editor');
+          sent.push(editor.innerText);editor.innerText='';
+          let user=document.createElement('user-query');user.textContent=sent.at(-1);document.body.append(user);
+          let reply=document.createElement('model-response');document.body.append(reply);
+          reply.innerHTML=['Garden','Khu vườn','<button><img src="RESULT"></button><button aria-label="Download full size" onclick="location.href=\\'/file\\'">↓</button>'][sent.length-1];
+        }
+        </script>""".replace("RESULT", image_url(size=(210, 120)))
+        self.data = image_bytes("JPEG", (840, 480))
+        def route(r):
+            if r.request.url == g.URL:
+                r.fulfill(content_type="text/html; charset=utf-8", body=self.html)
+            elif r.request.url == "https://gemini.google.com/file":
+                r.fulfill(headers={"Content-Disposition": "attachment; filename=full.jpg"}, body=self.data)
+            else:
+                r.abort()
+        self.page.route("**/*", route)
+        self.page.goto(g.URL)
+
+    def test_three_turns_full_resolution_normalized_and_recorded(self):
+        submit = g.submit
+        with patch.multiple(worker, SERVICE="gemini", DOWNLOAD_FOLDER=str(self.root),
+                            CFG=dict(after_translation_seconds=0, after_transcription_seconds=0)), \
+                patch.object(g, "submit", lambda *a, **kw: submit(*a, **dict(kw, stable=.05, timeout=5))), \
+                patch.object(worker, "write_progress") as progress:
+            worker.process_one(self.page, {self.source: 1}, self.source)
+        self.assertEqual(self.page.locator("#mode").inner_text(), "Neon")
+        self.assertTrue(self.page.locator("#art").is_hidden())
+        self.assertEqual(self.page.evaluate("sent"), [worker.PROMPT_CHEP_LAI, worker.PROMPT_DICH, g.IMAGE_PROMPT])
+        progress.assert_called_once_with(1, self.source.name, self.dest.name, "done", "OK")
+        with Image.open(self.dest) as im:
+            self.assertEqual((im.format, im.size), ("PNG", (840, 480)))
+
+    def test_quota_does_not_send(self):
+        self.page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div role=alert>Đã hết lượt tạo ảnh</div>')""")
+        with self.assertRaisesRegex(g.Paused, "hết lượt"):
+            g.submit(self.page, "Test", "Dịch")
+        self.assertEqual(self.page.evaluate("sent"), [])
+
+    def test_missing_neon_never_uses_another_model(self):
+        self.page.locator("#options button").evaluate("el => el.textContent='Hydrogen'")
+        with self.assertRaisesRegex(g.Paused, "Neon"):
+            g.select_model(self.page)
+        self.assertEqual(self.page.evaluate("sent"), [])
+
+    def test_batch_pause_resume_and_skip_completed(self):
+        for i in (2, 3):
+            (self.root / f"{i}_001.png").write_bytes(image_bytes())
+        output = self.root / "output"
+        context = MagicMock(pages=[self.page])
+        submit = g.submit
+        def quick_submit(*args, **kwargs):
+            return submit(*args, **dict(kwargs, stable=.05, timeout=8))
+        with patch.multiple(worker, IMAGE_FOLDER=str(self.root), DOWNLOAD_FOLDER=str(output),
+                            PROFILE_DIR=str(self.root / "profile"), SERVICE="gemini",
+                            RUN_MODE="main", BATCH_SIZE=2, START_FROM="",
+                            PROGRESS_FILE=str(output / "progress.csv"),
+                            CFG=dict(after_translation_seconds=0, after_transcription_seconds=0,
+                                     between_images_seconds=0),
+                            sync_playwright=MagicMock(), launch_persistent_context=MagicMock(return_value=context),
+                            minimize_own_browser=MagicMock(), login_if_needed=lambda page: page,
+                            emit_batch_result=MagicMock()), patch.object(g, "submit", quick_submit):
+            with patch.object(g, "submit", side_effect=g.Paused("hết lượt")):
+                self.assertEqual(worker.main(), 5)
+                self.assertEqual(worker.read_latest_status(), {})
+                self.assertEqual(worker.emit_batch_result.call_args.args[0]["job"]["waiting_image"], "1_001.png")
+            for count in (2, 3, 3):
+                self.assertEqual(worker.main(), 0)
+                self.assertEqual(len(list(output.glob("*VN.png"))), count)
+                self.assertEqual(len(worker.read_latest_status()), count)
+            self.assertEqual(worker.launch_persistent_context.call_count, 3)
+
+    def test_unconfirmed_submit_is_never_repeated(self):
+        self.page.evaluate("() => {send.onclick=()=>sent.push('once')}")
+        with self.assertRaisesRegex(g.Paused, "tránh gửi trùng"):
+            g.submit(self.page, "Test", "Dịch", timeout=.6)
+        self.assertEqual(self.page.evaluate("sent"), ["once"])
+
+    def test_text_only_refusal_stops_after_one_request(self):
+        self.page.evaluate("""() => { send.onclick = () => {
+            sent.push('once')
+            document.body.insertAdjacentHTML('beforeend',
+                '<user-query>Test</user-query><model-response>Gemini đã nói<br>Yêu cầu của bạn nằm ngoài khả năng tôi được lập trình.</model-response>')
+        }}""")
+        with self.assertRaisesRegex(g.Paused, "từ chối"):
+            g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=5, stable=.1)
+        self.assertEqual(self.page.evaluate("sent"), ["once"])
+
+    def test_thinking_heading_is_not_the_translation(self):
+        self.page.evaluate("""() => {
+            send.onclick=()=>{
+                document.body.insertAdjacentHTML('beforeend','<user-query>Test</user-query><model-response>Thinking<br>Gemini đã nói</model-response>')
+                setTimeout(()=>document.querySelector('model-response').innerHTML+='<br>Khu vườn nhỏ',1200)
+            }
+        }""")
+        self.assertEqual(g.submit(self.page, "Test", "Dịch", timeout=6, stable=.1), "Khu vườn nhỏ")
+
+    def test_old_image_excluded_and_late_result_used_without_retry(self):
+        old, new = image_url(), image_url(size=(400, 300))
+        self.page.evaluate("""([old, fresh]) => {
+            document.body.insertAdjacentHTML('beforeend','<user-query><img src="'+old+'"></user-query><model-response>Old</model-response>')
+            send.onclick=()=>{
+                sent.push('once')
+                document.body.insertAdjacentHTML('beforeend','<user-query>Test</user-query><model-response><img src="'+old+'"></model-response>')
+                setTimeout(()=>document.querySelector('model-response:last-child img').src=fresh,800)
+            }
+        }""", [old, new])
+        self.assertEqual(g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1), new)
+        self.assertEqual(self.page.evaluate("sent"), ["once"])
+
+    def test_bad_fullsize_preserves_previous_file(self):
+        self.data = b"<html>broken</html>"
+        self.dest.write_bytes(b"previous")
+        self.page.evaluate("sent.push('copy','translation');send.click()")
+        src = self.page.locator("model-response img").get_attribute("src")
+        with self.assertRaises(g.Paused):
+            worker.download_gemini_image(self.page, self.dest, src)
+        self.assertEqual(self.dest.read_bytes(), b"previous")
+        self.assertEqual(set(self.root.iterdir()), {self.source, self.dest})

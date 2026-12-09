@@ -103,6 +103,14 @@ class WebApiTests(unittest.TestCase):
         self.api._shutdown()
         self.temp.cleanup()
 
+    def test_gemini_login_uses_its_own_profile_without_input_folder(self):
+        self.api.settings.update(service="gemini", image_folder="", download_folder="")
+        reply = self.api.start_batch("login")
+        self.assertTrue(reply["ok"], reply)
+        env = self.factory.calls[0][1]["env"]
+        self.assertEqual((env["SERVICE"], env["RUN_MODE"]), ("gemini", "login"))
+        self.assertEqual(env["PROFILE_DIR"], self.api.settings["gemini_profile_dir"])
+
     def test_get_initial_state_is_single_complete_envelope(self):
         response = self.api.get_initial_state()
         self.assertTrue(response["ok"])

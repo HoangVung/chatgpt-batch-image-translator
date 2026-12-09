@@ -46,7 +46,7 @@ class StandardUploadQuotaTests(unittest.TestCase):
 
     def test_gemini_upload_does_not_use_chatgpt_composer(self):
         self.show(inside='<input type="file" id="upload-files" style="display:none">')
-        with patch.object(worker.composer, 'upload') as upload, patch.object(worker, 'sleep'):
+        with patch.object(worker.composer, 'upload') as upload, patch.object(worker.gemini_web, 'guard'):
             worker.upload_image(self.page, self.image, service='gemini')
         upload.assert_not_called()
         self.assertEqual(self.page.locator('#upload-files').evaluate('el=>el.files.length'), 1)
