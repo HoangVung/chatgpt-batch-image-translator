@@ -11,7 +11,8 @@ class SingleSubmitTests(unittest.TestCase):
             page = Mock()
             click = Mock(side_effect=TimeoutError("ElementHandle.click"))
             with self.subTest(confirmed=confirmed), patch.multiple(
-                standard, sleep=Mock(), wait_if_cloudflare=Mock(), wait_prompt_ready=Mock(return_value=True),
+                standard, SERVICE="chatgpt", sleep=Mock(), wait_if_cloudflare=Mock(),
+                wait_prompt_ready=Mock(return_value=True), count_submitted_prompt=Mock(return_value=0),
                 safe_click_prompt=Mock(), clear_prompt_box=Mock(), fill_prompt_box=Mock(),
                 get_prompt_text=Mock(return_value=standard.PROMPT_CHEP_LAI),
                 click_send_button=click, verify_prompt_sent=Mock(return_value=confirmed),
@@ -31,7 +32,11 @@ class SingleSubmitTests(unittest.TestCase):
                     worker, get_assistant_response_signature=Mock(return_value={"count": 1}),
                     send_prompt=send, wait_response_after_send=wait, sleep=Mock(),
                 ):
-                    self.assertFalse(worker.run_dich_step(page))
+                    if worker is standard and results == [False]:
+                        with self.assertRaisesRegex(standard.TranscriptionNotConfirmedError, "chép lại nguyên văn"):
+                            worker.run_dich_step(page)
+                    else:
+                        self.assertFalse(worker.run_dich_step(page))
                     expected = [call(page, worker.PROMPT_CHEP_LAI), call(page, worker.PROMPT_DICH)]
                     self.assertEqual(send.call_args_list, expected[:len(results)])
                     for invocation in wait.call_args_list:

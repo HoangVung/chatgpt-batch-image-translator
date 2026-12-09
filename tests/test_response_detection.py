@@ -269,6 +269,38 @@ class ResponseDetectionTests(unittest.TestCase):
         self.assertEqual(signature["count"], 0, signature)
         self.assertEqual(signature["last_len"], 0, signature)
 
+    def test_transcription_confirmation_requires_a_new_turn_when_editor_clears(self):
+        from types import SimpleNamespace
+
+        prompt = self.worker.PROMPT_CHEP_LAI
+        old_turn = current_chatgpt_unit("user", prompt)
+        self.page.set_content(f'<main>{old_turn}</main><form><textarea>{prompt}</textarea></form>')
+        before = (
+            self.worker.count_submitted_prompt(self.page, prompt),
+            self.worker.get_assistant_response_signature(self.page),
+        )
+        self.assertEqual(before[0], 1)
+        self.page.locator("textarea").fill("")
+        self.page.locator("main").evaluate(
+            "(node, markup) => node.insertAdjacentHTML('beforeend', markup)",
+            '<div hidden>' + current_chatgpt_unit("user", prompt, turn=1) + '</div>',
+        )
+
+        clock = SimpleNamespace(now=0)
+
+        def advance(seconds):
+            clock.now += seconds
+
+        with patch.object(self.worker, "time", SimpleNamespace(time=lambda: clock.now)), \
+             patch.object(self.worker, "sleep", side_effect=advance):
+            self.assertFalse(self.worker.verify_prompt_sent(
+                self.page, prompt, timeout=2, transcription_before=before,
+            ))
+            self.page.locator("main > div[hidden]").evaluate("node => node.hidden = false")
+            self.assertTrue(self.worker.verify_prompt_sent(
+                self.page, prompt, timeout=2, transcription_before=before,
+            ))
+
     def test_heading_only_transcription_advances_to_translation(self):
         import run_chatgpt_batch_books34 as isolated
         from types import SimpleNamespace

@@ -508,7 +508,11 @@ def finish_batch_result(result, images):
     result["job"] = {key: value for key, value in job.items() if key != "pending_files"}
     result["next_pending_count"] = job["pending"]
     code = 0
-    if result.get("waiting_quota"):
+    if result.get("stop_reason"):
+        result["job"]["state"] = "stopped"
+        result["job"]["stop_reason"] = result["stop_reason"]
+        code = 1
+    elif result.get("waiting_quota"):
         result["job"]["state"] = "waiting_quota"
         result["job"]["waiting_reason"] = result.get("waiting_reason", "")
         result["job"]["waiting_image"] = result.get("waiting_image", "")
@@ -576,6 +580,8 @@ def is_cloudflare(page):
 
 
 def wait_if_cloudflare(page):
+    if page.is_closed() is True:
+        raise RuntimeError("Tab trình duyệt đã đóng.")
     if SERVICE == "chatgpt":
         stop_on_unusual_activity(page)
     if not is_cloudflare(page):
@@ -1152,7 +1158,27 @@ def click_send_button(page):
     return composer.click_send(page)
 
 
-def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT, *, image_baseline=None):
+class TranscriptionNotConfirmedError(RuntimeError):
+    """Stop the batch at an unconfirmed transcription."""
+
+
+def count_submitted_prompt(page, text):
+    return page.locator(USER_MESSAGE_SELECTOR).evaluate_all(r"""
+        (nodes, prompt) => {
+            const matches = nodes.filter(node =>
+                node.getClientRects().length &&
+                !node.closest('nav, aside, form, [contenteditable], [hidden], [aria-hidden="true"], .sr-only') &&
+                (node.innerText || '').replace(/\s+/g, ' ').trim() === prompt
+            );
+            return matches.filter(node => !matches.some(
+                other => other !== node && other.contains(node)
+            )).length;
+        }
+    """, " ".join(text.split()))
+
+
+def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT, *,
+                       image_baseline=None, transcription_before=None):
     start = time.time()
 
     while time.time() - start < timeout:
@@ -1163,12 +1189,22 @@ def verify_prompt_sent(page, original_text, timeout=SEND_VERIFY_TIMEOUT, *, imag
             if evidence:
                 raise_image_quota_error(page, evidence, image_baseline)
 
-        if is_generating(page):
-            return True
-
-        current_text = get_prompt_text(page)
-        if current_text is not None and original_text not in current_text:
-            return True
+        if transcription_before is not None:
+            user_count, assistant_before = transcription_before
+            try:
+                if count_submitted_prompt(page, original_text) > user_count:
+                    return True
+            except PlaywrightError:
+                if page.is_closed():
+                    raise
+            if has_new_assistant_response(page, assistant_before):
+                return True
+        else:
+            if is_generating(page):
+                return True
+            current_text = get_prompt_text(page)
+            if current_text is not None and original_text not in current_text:
+                return True
 
         sleep(1)
 
@@ -1227,6 +1263,12 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     pass
             if SERVICE == "chatgpt":
                 stop_on_unusual_activity(page)
+            transcription_before = None
+            if SERVICE == "chatgpt" and text == PROMPT_CHEP_LAI:
+                transcription_before = (
+                    count_submitted_prompt(page, text),
+                    get_assistant_response_signature(page),
+                )
             action_attempted = True
             try:
                 if click_send_button(page):
@@ -1239,7 +1281,8 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
             except Exception as exc:
                 print(f"⚠ Thao tác gửi chưa rõ kết quả, đang kiểm tra: {exc}")
 
-            if verify_prompt_sent(page, text, image_baseline=image_baseline):
+            if verify_prompt_sent(page, text, image_baseline=image_baseline,
+                                  transcription_before=transcription_before):
                 print("✓ Prompt đã được gửi")
                 if text in (PROMPT_DICH, PROMPT_TAO_ANH) and SERVICE == "chatgpt" and os.environ.get("BATCH_PROVENANCE_EVENTS") == "1":
                     try:
@@ -1256,7 +1299,14 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
         except QuotaExhaustedError:
             raise
         except Exception as e:
+            if page.is_closed() is True:
+                raise
             if action_attempted:
+                if transcription_before is not None:
+                    raise TranscriptionNotConfirmedError(
+                        "Chưa xác nhận được ChatGPT đã nhận yêu cầu chép lại nguyên văn, "
+                        "dừng để tránh gửi trùng prompt."
+                    ) from e
                 raise RuntimeError("Đã thử gửi nhưng chưa rõ kết quả, dừng để tránh gửi trùng prompt.") from e
             last_error = e
             print(f"⚠ Lỗi chuẩn bị prompt lần {attempt}: {e}")
@@ -1626,8 +1676,7 @@ def run_dich_step(page):
         timeout_done=900,
         before_signature=before_response
     ):
-        print("⚠ Bước chép lại nguyên văn quá thời gian, dừng trang để tránh gửi trùng")
-        return False
+        raise TranscriptionNotConfirmedError("Hết thời gian chờ phản hồi chép lại nguyên văn.")
 
     pause_between_steps(CFG, "after_transcription_seconds", sleep)
     print("→ Dịch")
@@ -2131,7 +2180,7 @@ def process_one(page, image_indices, img):
     wait_upload_attached(page, timeout=90)
 
     if not run_dich_step(page):
-        raise Exception("Bước Dịch quá thời gian chờ sau nhiều lần thử")
+        raise RuntimeError("Hết thời gian chờ phản hồi ở bước Dịch.")
 
     pause_between_steps(CFG, "after_translation_seconds", sleep)
 
@@ -2414,15 +2463,25 @@ def main():
                             continue
 
                         except Exception as e:
-                            if isinstance(e, PlaywrightError) and "Target page, context or browser has been closed" in str(e):
-                                print("⚠ Tab hoặc phiên trình duyệt đã đóng; dừng batch, giữ nguyên các ảnh chưa xử lý.")
+                            stop_stage = None
+                            if ((isinstance(e, PlaywrightError) and
+                                 "Target page, context or browser has been closed" in str(e))
+                                    or page.is_closed() is True):
+                                stop_stage = "browser_closed"
+                                stop_reason = "Tab hoặc phiên trình duyệt đã đóng."
+                            elif isinstance(e, TranscriptionNotConfirmedError):
+                                stop_stage = "transcription_unconfirmed"
+                                stop_reason = str(e)
+                            if stop_stage:
+                                print(f"⚠ {stop_reason} Dừng batch tại ảnh {img.name}.")
                                 write_job_checkpoint(
                                     job_id=job_id, mode=RUN_MODE, images=images, batch=batch,
                                     position=position, current_image=img.name,
-                                    active_account=current_account, stage="browser_closed",
+                                    active_account=current_account, stage=stop_stage,
                                     state="stopped", account_states=account_states,
                                 )
-                                raise
+                                batch_result["stop_reason"] = stop_reason
+                                return finish_batch_result(batch_result, images)
                             index = image_indices.get(img, 0)
                             try:
                                 save_name = get_output_name(img)

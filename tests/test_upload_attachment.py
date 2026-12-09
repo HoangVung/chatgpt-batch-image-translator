@@ -141,6 +141,10 @@ class UploadAttachmentTests(unittest.TestCase):
                     window.sentText = document.querySelector('#prompt-textarea').textContent;
                     window.sentFiles = document.querySelector('input').files.length;
                     document.querySelector('#prompt-textarea').textContent = '';
+                    const message = document.createElement('article');
+                    message.dataset.messageAuthorRole = 'user';
+                    message.textContent = window.sentText;
+                    document.querySelector('main').appendChild(message);
                 });
             </script>
         """)

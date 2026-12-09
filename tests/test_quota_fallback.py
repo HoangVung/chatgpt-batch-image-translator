@@ -6,7 +6,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -295,9 +295,9 @@ class FallbackCoordinatorTests(unittest.TestCase):
                 return False
 
         images = [Path("01_101.jpg"), Path("02_102.jpg")]
-        first_page = object()
-        authenticated_page = object()
-        second_page = object()
+        first_page = Mock(**{"is_closed.return_value": False})
+        authenticated_page = Mock(**{"is_closed.return_value": False})
+        second_page = Mock(**{"is_closed.return_value": False})
         first_context = Context(first_page)
         second_context = Context(second_page)
         process_calls = []

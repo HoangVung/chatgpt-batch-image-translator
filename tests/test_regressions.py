@@ -184,10 +184,21 @@ class ProgressTests(unittest.TestCase):
 
         self.assertEqual(events, ["result", "close"])
 
-    def test_closed_browser_stops_without_failing_remaining_images(self):
+    def test_closed_browser_or_unconfirmed_transcription_stops_with_batch_result(self):
+        cases = (
+            ("browser_closed", worker.PlaywrightError(
+                "Page.goto: Target page, context or browser has been closed")),
+            ("transcription_unconfirmed", worker.TranscriptionNotConfirmedError("Chưa xác nhận bước chép")),
+        )
+        for stage, error in cases:
+            with self.subTest(stage=stage):
+                self.assert_interrupted_batch(stage, error)
+
+    def assert_interrupted_batch(self, stage, error):
         images = [Path("01_101.jpg"), Path("02_102.jpg")]
         context = MagicMock()
-        page = object()
+        page = MagicMock()
+        page.is_closed.return_value = False
         context.pages = [page]
         scope = MagicMock()
         with patch.object(worker, "RUN_MODE", "main"), \
@@ -195,26 +206,30 @@ class ProgressTests(unittest.TestCase):
              patch.object(worker, "ensure_dirs"), patch.object(worker, "init_progress"), \
              patch.object(worker, "get_images", return_value=images), \
              patch.object(worker, "get_next_batch", return_value=images), \
-             patch.object(worker, "get_job_state", return_value={"pending": 2}), \
+             patch.object(worker, "get_job_state", return_value={
+                 "total": 2, "done": 0, "failed": 0, "pending": 2, "state": "pending",
+             }), \
              patch.object(worker, "get_chatgpt_accounts", return_value=[]), \
              patch.object(worker, "sync_playwright", return_value=scope), \
              patch.object(worker, "launch_persistent_context", return_value=context), \
              patch.object(worker, "minimize_own_browser"), \
              patch.object(worker, "login_if_needed", return_value=page), \
-             patch.object(worker, "process_one", side_effect=worker.PlaywrightError(
-                 "Page.goto: Target page, context or browser has been closed")) as process, \
+             patch.object(worker, "process_one", side_effect=error) as process, \
              patch.object(worker, "write_progress") as progress, \
              patch.object(worker, "write_job_checkpoint") as checkpoint, \
-             patch.object(worker, "finish_batch_result") as finish, \
+             patch.object(worker, "emit_batch_result") as emit, \
              patch.object(worker, "close_browser_context") as close, patch.object(worker, "print"):
-            with self.assertRaises(worker.PlaywrightError):
-                worker.main()
+            self.assertEqual(worker.main(), 1)
         process.assert_called_once()
         progress.assert_not_called()
-        finish.assert_not_called()
+        emit.assert_called_once()
+        result = emit.call_args.args[0]
+        self.assertEqual(result["exit_code"], 1)
+        self.assertEqual(result["next_pending_count"], 2)
+        self.assertEqual(result["job"]["state"], "stopped")
         close.assert_called_once_with(context)
         stopped = [call.kwargs for call in checkpoint.call_args_list
-                   if call.kwargs.get('stage') == 'browser_closed']
+                   if call.kwargs.get('stage') == stage]
         self.assertEqual(len(stopped), 1)
         self.assertEqual(stopped[0]['position'], 0)
         self.assertEqual(stopped[0]['current_image'], images[0].name)
