@@ -9,21 +9,26 @@ def stop_on_unusual_activity(page):
         blocked = page.evaluate(r"""
             () => {
                 const warning = /(?:our systems have detected unusual activity|unusual activity (?:has been )?detected|(?:đã )?phát hiện hoạt động bất thường)/i;
-                const ignored = 'nav, aside, textarea, [contenteditable=true], [data-message-author-role=user], [data-turn=user], .markdown';
-                for (const node of document.querySelectorAll(
-                    '[role=alert], [role=alertdialog], [data-testid*=error i], button, [role=button]'
-                )) {
-                    if (!node.getClientRects().length || node.closest(ignored)) continue;
-                    const button = node.matches('button, [role=button]');
-                    if (button && !/^(retry|try again|thử lại)$/i.test(node.innerText?.trim())) continue;
-                    let el = node;
-                    for (let i = 0; el && i < (button ? 6 : 1); i++, el = el.parentElement) {
-                        if (el.matches('body, main, article') || el.querySelector(ignored)) break;
-                        const text = (el.innerText || '').replace(/\s+/g, ' ');
-                        if (text.length < 800 && warning.test(text)) return true;
-                    }
+                // The error can be plain text outside any assistant turn or alert.
+                const body = document.body;
+                if (!body || !warning.test(body.innerText.replace(/\s+/g, ' '))) return false;
+                const ignored = 'nav, aside, textarea, [contenteditable=true], [hidden], ' +
+                    '[aria-hidden=true], .sr-only, script, style, .markdown, ' +
+                    '[data-message-author-role=user], [data-turn=user], [data-markdown-text-style], ' +
+                    '[data-conversation-role=user], [data-content-search-unit-key$=":user"], ' +
+                    '[data-chatgpt-search-unit-key$=":user"]';
+                const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+                const range = document.createRange();
+                const parts = [];
+                let node;
+                while ((node = walker.nextNode())) {
+                    const el = node.parentElement;
+                    if (!node.nodeValue.trim() || el.closest(ignored)) continue;
+                    if (getComputedStyle(el).visibility !== 'visible') continue;
+                    range.selectNodeContents(node);
+                    if (range.getClientRects().length) parts.push(node.nodeValue);
                 }
-                return false;
+                return warning.test(parts.join(' ').replace(/\s+/g, ' '));
             }
         """)
     except Exception:

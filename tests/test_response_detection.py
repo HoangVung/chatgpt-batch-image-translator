@@ -70,6 +70,8 @@ class ResponseDetectionTests(unittest.TestCase):
         from worker_control import WorkerStopRequested
         warning = "Our systems have detected unusual activity coming from your system. Please try again later."
         for markup in (
+            f'<div>{warning}</div>',
+            '<div>Our systems have detected <span>unusual activity</span> coming from your system. Please try again later.</div>',
             f'<div><span>{warning}</span><div><button>Retry</button></div></div>',
             '<div role="alert">Đã phát hiện hoạt động bất thường.</div>',
         ):
@@ -84,12 +86,34 @@ class ResponseDetectionTests(unittest.TestCase):
                         worker.wait_response_after_send(self.page, timeout_start=1)
                     click.assert_not_called()
 
+    def test_plain_warning_interrupts_empty_response_and_image_waits(self):
+        import run_chatgpt_batch_books34 as books
+        from worker_control import WorkerStopRequested
+        self.page.set_content('<main>' + current_chatgpt_unit("user", "chép lại nguyên văn") + '</main>')
+        before = self.worker.get_assistant_response_signature(self.page)
+        self.assertEqual(before["count"], 0)
+        self.page.locator("main").evaluate("""main => {
+            const error = document.createElement('div');
+            error.textContent = 'Our systems have detected unusual activity coming from your system. Please try again later.';
+            main.append(error);
+        }""")
+        for worker in (self.worker, books):
+            with self.subTest(worker=worker.__name__), patch.object(worker, "SERVICE", "chatgpt"):
+                log = io.StringIO()
+                with redirect_stdout(log), self.assertRaises(WorkerStopRequested):
+                    worker.wait_assistant_response_stable(self.page, before, timeout=1)
+                self.assertIn("hoạt động bất thường", log.getvalue())
+                self.assertNotIn("Chờ phản hồi mới", log.getvalue())
+                with self.assertRaises(WorkerStopRequested):
+                    worker.wait_image_generation_finished_or_image_ready(self.page, set(), timeout=1)
+
     def test_unusual_activity_quoted_or_hidden_is_ignored(self):
         self.page.set_content('''
             <div role="alert" hidden>Unusual activity detected</div>
             <div class="markdown">Unusual activity detected</div><button>Retry</button>
             <div role="alert">Something went wrong<button>Retry</button></div>
-        ''')
+        ''' + current_chatgpt_unit("user", "Our systems have detected unusual activity")
+            + current_chatgpt_unit("assistant", "Unusual activity detected"))
         self.worker.stop_on_unusual_activity(self.page)
 
     def assert_response(self, text):
