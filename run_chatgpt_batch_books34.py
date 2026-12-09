@@ -8,6 +8,7 @@ import base64
 import functools
 import re
 import tempfile
+import png_attachments
 from io import BytesIO
 from pathlib import Path
 from datetime import datetime
@@ -1432,10 +1433,13 @@ def get_image_snapshot(page):
 
 
 def get_all_image_srcs(page, include_pending=False):
-    return [
+    images = [
         image["src"] for image in get_image_snapshot(page)["images"]
         if include_pending or image["ready"]
     ]
+    if SERVICE == "chatgpt":
+        images.extend(png_attachments.sources(page))
+    return images
 
 
 def log_image_detection(page):
@@ -1523,6 +1527,7 @@ def wait_image_generation_finished_or_image_ready(
     old_imgs,
     timeout=IMAGE_WAIT_TIMEOUT,
     before_signature=None,
+    image_index=None,
 ):
     """
     Chờ riêng cho bước tạo ảnh theo kiểu KHÓA CỨNG.
@@ -1537,7 +1542,7 @@ def wait_image_generation_finished_or_image_ready(
         3. Hết timeout dài IMAGE_WAIT_TIMEOUT.
     """
     start = time.time()
-    last_log = 0
+    next_log = 120
     first_clear_error_time = None
     candidate_url = None
     candidate_idle_since = None
@@ -1578,25 +1583,24 @@ def wait_image_generation_finished_or_image_ready(
                     print("✓ Ảnh mới đã hoàn tất sau cảnh báo lỗi")
                     return candidate_url
                 print("⚠ Lỗi tạo ảnh rõ ràng và không có ảnh sau khi chờ thêm")
+                log_image_detection(page)
                 return None
         else:
             first_clear_error_time = None
 
-        # Log định kỳ, không kết luận fail khi idle.
-        if time.time() - last_log >= 30:
-            state = "đang xử lý" if generating else "chưa có tín hiệu xử lý rõ, vẫn tiếp tục chờ"
-            print(f"  ⏳ Chờ ảnh mới... {elapsed}s | trạng thái: {state}")
-            if not generating and not candidate_url:
-                log_image_detection(page)
-            last_log = time.time()
+        if next_log <= elapsed < timeout:
+            label = f"ảnh {image_index}" if image_index is not None else "ảnh mới"
+            print(f"  ⏳ Đang chờ {label}... {elapsed // 60} phút / {timeout / 60:g} phút")
+            next_log = (elapsed // 120 + 1) * 120
 
         sleep(10)
 
     print("⚠ Hết timeout dài nhưng chưa thấy ảnh mới")
+    log_image_detection(page)
     return None
 
 
-def try_create_image(page, old_imgs):
+def try_create_image(page, old_imgs, image_index=None):
     for attempt in range(1, MAX_RETRY_IMAGE + 1):
         print(f"→ Tạo ảnh lần {attempt}")
 
@@ -1634,6 +1638,7 @@ def try_create_image(page, old_imgs):
             merged_old_imgs,
             timeout=IMAGE_WAIT_TIMEOUT,
             before_signature=before_response,
+            image_index=image_index,
         )
 
         if img_url:
@@ -1902,10 +1907,14 @@ def read_loaded_image(page, url):
 
 def download_image(page, url, path):
     print(f"→ Tải ảnh vào: {path}")
-    methods = [("trình duyệt", lambda: fetch_image_in_browser(page, url))]
-    if url.startswith(("https://", "http://")):
-        methods.append(("phiên đăng nhập", lambda: fetch_image_with_session(page, url)))
-    methods.append(("ảnh đã tải trên trang", lambda: read_loaded_image(page, url)))
+    if url.startswith(png_attachments.PREFIX):
+        print("→ Tải tệp PNG đính kèm trong phản hồi ChatGPT")
+        methods = [("tệp PNG đính kèm", lambda: png_attachments.download(page, url))]
+    else:
+        methods = [("trình duyệt", lambda: fetch_image_in_browser(page, url))]
+        if url.startswith(("https://", "http://")):
+            methods.append(("phiên đăng nhập", lambda: fetch_image_with_session(page, url)))
+        methods.append(("ảnh đã tải trên trang", lambda: read_loaded_image(page, url)))
     errors = []
 
     for label, fetch in methods:
@@ -1965,7 +1974,7 @@ def process_one(page, image_indices, img):
 
     old_imgs = get_all_image_srcs(page)
 
-    img_url = try_create_image(page, old_imgs)
+    img_url = try_create_image(page, old_imgs, image_index=index)
 
     if not img_url:
         raise Exception("Không tạo được ảnh sau nhiều lần thử")

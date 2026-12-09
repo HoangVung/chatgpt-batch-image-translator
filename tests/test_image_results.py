@@ -221,6 +221,38 @@ class ImageResultTests(unittest.TestCase):
                 self.page, [], timeout=30), generated)
         self.assertEqual(now[0], 10)
 
+    def test_wait_log_is_compact_until_timeout_or_confirmed_error(self):
+        import run_chatgpt_batch_books34 as other
+        for worker in (self.worker, other):
+            for error in (False, True):
+                now = 0
+                def advance(seconds):
+                    nonlocal now
+                    now += seconds
+
+                with (
+                    self.subTest(worker=worker.__name__, error=error),
+                    patch.object(worker, "time") as clock,
+                    patch.object(worker, "sleep", side_effect=advance),
+                    patch.object(worker, "wait_if_cloudflare"),
+                    patch.object(worker, "get_latest_new_image", return_value=None),
+                    patch.object(worker, "is_generating", side_effect=lambda _: now < 250),
+                    patch.object(worker, "get_generation_quota_evidence", return_value=None),
+                    patch.object(worker, "has_clear_generation_error", return_value=error),
+                    patch.object(worker, "log_image_detection", side_effect=lambda _: now) as debug,
+                    patch.object(worker, "print") as output,
+                ):
+                    clock.time.side_effect = lambda: now
+                    worker.wait_image_generation_finished_or_image_ready(
+                        self.page, [], timeout=1800, image_index=42)
+                    self.assertEqual(now, 90 if error else 1800)
+                    debug.assert_called_once_with(self.page)
+                    lines = [c.args[0].strip() for c in output.call_args_list if "⏳" in c.args[0]]
+                    self.assertEqual(lines, [] if error else [
+                        f"⏳ Đang chờ ảnh 42... {minute} phút / 30 phút"
+                        for minute in range(2, 30, 2)
+                    ])
+
     def test_late_image_is_used_without_sending_a_second_generation_prompt(self):
         generated, old = image_url(), image_url(size=(100, 100))
         now = [0]
@@ -316,6 +348,70 @@ class ImageResultTests(unittest.TestCase):
             <img style="visibility:hidden" src="{image_url(size=(200, 200))}">
         </article>""")
         self.assertEqual(self.worker.get_all_image_srcs(self.page), [])
+
+    def test_png_download_link_beats_preview_and_file_card(self):
+        import run_chatgpt_batch_books34 as other
+        self.show(f"""
+            <div data-message-author-role="assistant"><button>old.png</button></div>
+            <div data-content-search-turn-key="new">
+              <div data-content-search-unit-key="new:user"><button>source.png</button></div>
+              <div data-content-search-unit-key="new:assistant">
+                <img src="{image_url(size=(110,110))}">
+                <a href="sandbox:/mnt/data/trang_31.png"
+                   onclick="event.preventDefault(); const a=document.createElement('a');
+                     a.download='trang_31.png'; a.href='{image_url()}'; a.click()">
+                  Tải ảnh PNG độ phân giải cao</a>
+              </div>
+              <button>trang_31_ban_dich_tieng_viet.png<br>Image</button>
+            </div>
+        """)
+        for worker in (self.worker, other):
+            with self.subTest(worker=worker.__name__), patch.object(worker, "SERVICE", "chatgpt"):
+                sources = worker.get_all_image_srcs(self.page)
+                self.assertEqual(len(sources), 3)
+                self.assertIsNone(worker.get_latest_new_image(self.page, sources))
+                url = worker.get_latest_new_image(self.page, [])
+                self.assertIn("sandbox:/mnt/data/", url)
+                worker.download_image(self.page, url, self.destination)
+                self.assert_saved_png()
+                self.destination.unlink()
+
+    def test_attachment_only_and_invalid_download(self):
+        self.show(f"""<article data-turn="assistant">
+            <button onclick="const a=document.createElement('a'); a.download='page.PNG';
+                 a.href='{image_url()}'; a.click()">page.PNG<br>Image</button></article>""")
+        url = self.worker.get_latest_new_image(self.page, [])
+        self.worker.download_image(self.page, url, self.destination)
+        self.assert_saved_png()
+        self.destination.unlink()
+        self.page.locator("button").evaluate("""el => el.onclick = () => {
+            const a=document.createElement('a'); a.download='page.PNG';
+            a.href='data:text/html,error'; a.click();
+        }""")
+        with self.assertRaises(RuntimeError):
+            self.worker.download_image(self.page, url, self.destination)
+        self.assertFalse(self.destination.exists())
+
+    def test_download_button_inside_named_file_card(self):
+        self.show(f"""<article data-turn="assistant">
+          <div data-testid="file-card">page.png
+            <button aria-label="Download" onclick="const a=document.createElement('a');
+                a.download='page.png'; a.href='{image_url()}'; a.click()"></button>
+          </div></article>""")
+        url = self.worker.get_latest_new_image(self.page, [])
+        self.worker.download_image(self.page, url, self.destination)
+        self.assert_saved_png()
+
+    def test_skip_non_result_png_controls(self):
+        self.show("""
+            <article data-turn="user"><a download="input.png">input.png</a></article>
+            <article data-turn="assistant">
+              <a href="https://example.org/unsafe.png">Download PNG</a>
+              <button hidden>hidden.png</button><button disabled>disabled.png</button>
+              <form><button>composer.png</button></form>
+              <p>example.png</p><button>notes.pdf</button>
+            </article>""")
+        self.assertEqual(self.worker.get_all_image_srcs(self.page, include_pending=True), [])
 
     def test_data_and_blob_images_are_saved_as_real_png_in_unicode_directory(self):
         for fmt in ("PNG", "JPEG", "WEBP"):
