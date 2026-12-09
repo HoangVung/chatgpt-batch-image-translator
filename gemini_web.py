@@ -221,20 +221,38 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
         sleep(.25)
     else:
         raise Paused(f"{stage} • nút gửi chưa sẵn sàng")
+    chat = urlparse(page.url)
+    can_restore = image and re.fullmatch(r"/(?:u/\d+/)?app/[\w-]+/?", chat.path)
     try:
         send.press("Enter", timeout=5000)
     except Error as exc:
         print(f"Gemini • chưa xác nhận được nút gửi ({type(exc).__name__})")
         # A timeout may happen after dispatch. Observe, never submit twice.
     start = time.monotonic()
+    confirm_since = start
+    restored = False
     last, since = None, start
     while time.monotonic() - start < timeout:
+        current = urlparse(page.url)
+        if (can_restore and current.netloc == chat.netloc and current.scheme == chat.scheme
+                and re.fullmatch(r"/(?:u/\d+/)?usage/?", current.path)):
+            check_stop_requested()
+            if restored:
+                raise Paused(f"{stage} • Gemini tiếp tục chuyển sang trang hạn mức")
+            print("Gemini • quay lại chat từ trang hạn mức để kiểm tra lệnh đã gửi")
+            page.goto(chat.geturl(), wait_until="domcontentloaded", timeout=30000)
+            restored = True
+            confirm_since = time.monotonic()
+            last = None
+            continue
         guard(page, stage)
+        if restored and urlparse(page.url).path != chat.path:
+            raise Paused(f"{stage} • không khôi phục được đúng cuộc trò chuyện")
         now = time.monotonic()
         if users.count() > u + 1 or turns.count() > n + 1:
             raise Paused(f"{stage} • có lượt ngoài dự kiến")
         if users.count() != u + 1 or prompt not in users.last.inner_text():
-            if now - start > 45:
+            if now - confirm_since > 45:
                 break
         elif turns.count() == n + 1:
             turn = turns.last

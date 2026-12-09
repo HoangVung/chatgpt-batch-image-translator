@@ -168,6 +168,35 @@ class GeminiWebTests(unittest.TestCase):
                 self.assertEqual(len(worker.read_latest_status()), count)
             self.assertEqual(worker.launch_persistent_context.call_count, 3)
 
+    def test_usage_redirect_recovers_same_image_turn_without_resending(self):
+        chat = g.URL + "/book-page-3"
+        result = image_url(size=(400, 300))
+        self.page.evaluate("""url => {
+            history.replaceState({}, '', url);
+            send.onclick = () => {
+                sessionStorage.setItem('sends', Number(sessionStorage.getItem('sends')) + 1);
+                history.pushState({}, '', '/usage');
+            };
+        }""", chat)
+        self.page.route(chat, lambda route: route.fulfill(
+            content_type="text/html", body=f'<user-query>Test</user-query><model-response><img src="{result}"></model-response>'))
+        self.assertEqual(g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1), result)
+        self.assertEqual(self.page.url, chat)
+        self.assertEqual(self.page.evaluate("sessionStorage.getItem('sends')"), "1")
+
+    def test_repeated_usage_redirect_pauses_after_one_recovery(self):
+        chat = g.URL + "/book-page-3"
+        self.page.evaluate("""url => {
+            history.replaceState({}, '', url);
+            send.onclick = () => history.pushState({}, '', '/usage');
+        }""", chat)
+        self.page.route(chat, lambda route: route.fulfill(
+            content_type="text/html", body="<script>history.pushState({}, '', '/usage')</script>"))
+        with patch.object(self.page, "goto", wraps=self.page.goto) as navigate:
+            with self.assertRaisesRegex(g.Paused, "trang hạn mức|cuộc trò chuyện"):
+                g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1)
+            navigate.assert_called_once()
+
     def test_unconfirmed_submit_is_never_repeated(self):
         self.page.evaluate("() => {send.onclick=()=>sent.push('once')}")
         with self.assertRaisesRegex(g.Paused, "tránh gửi trùng"):
