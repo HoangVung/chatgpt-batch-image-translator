@@ -194,7 +194,11 @@ class ProgressTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 self.assert_interrupted_batch(stage, error)
 
+    def test_login_timeout_returns_stopped_batch_before_processing(self):
+        self.assert_interrupted_batch("waiting_or_failed", worker.LoginNotReady("Chưa đăng nhập"))
+
     def assert_interrupted_batch(self, stage, error):
+        login_error = isinstance(error, worker.LoginNotReady)
         images = [Path("01_101.jpg"), Path("02_102.jpg")]
         context = MagicMock()
         page = MagicMock()
@@ -213,14 +217,17 @@ class ProgressTests(unittest.TestCase):
              patch.object(worker, "sync_playwright", return_value=scope), \
              patch.object(worker, "launch_persistent_context", return_value=context), \
              patch.object(worker, "minimize_own_browser"), \
-             patch.object(worker, "login_if_needed", return_value=page), \
+             patch.object(worker, "login_if_needed", return_value=page, side_effect=error if login_error else None), \
              patch.object(worker, "process_one", side_effect=error) as process, \
              patch.object(worker, "write_progress") as progress, \
              patch.object(worker, "write_job_checkpoint") as checkpoint, \
              patch.object(worker, "emit_batch_result") as emit, \
              patch.object(worker, "close_browser_context") as close, patch.object(worker, "print"):
             self.assertEqual(worker.main(), 1)
-        process.assert_called_once()
+        if login_error:
+            process.assert_not_called()
+        else:
+            process.assert_called_once()
         progress.assert_not_called()
         emit.assert_called_once()
         result = emit.call_args.args[0]

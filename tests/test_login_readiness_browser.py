@@ -1,4 +1,5 @@
 ﻿"""Real browser DOM for manual Continue; isolated context, no account/network."""
+import os
 import unittest
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ class LoginReadinessBrowserTests(unittest.TestCase):
     def setUpClass(cls):
         cls.playwright = sync_playwright().start()
         try:
-            cls.browser = cls.playwright.chromium.launch(headless=True)
+            cls.browser = cls.playwright.chromium.launch(headless=True, executable_path=os.getenv("BATCH_TEST_BROWSER"))
         except Exception:
             cls.playwright.stop()
             raise
@@ -60,6 +61,25 @@ class LoginReadinessBrowserTests(unittest.TestCase):
         self.assertIs(self.run_login(continuation), selected[0])
         self.assertTrue(WORKER.has_signin_prompt(self.page))
 
+    def test_continue_observes_redirect_without_other_browser_calls(self):
+        self.context.route('https://chatgpt.com/ready', lambda route: route.fulfill(
+            content_type='text/html', body=READY))
+        def continuation(_prompt):
+            self.page.goto('https://auth.openai.com/login')
+            self.page.evaluate("setTimeout(() => location.href='https://chatgpt.com/ready', 5)")
+        self.assertIs(self.run_login(continuation), self.page)
+        self.assertEqual(self.page.url, 'https://chatgpt.com/ready')
+
+    def test_continue_reopens_chat_once_in_same_profile(self):
+        def continuation(_prompt):
+            self.page.goto('https://auth.openai.com/login')
+            self.context.route('https://chatgpt.com/', lambda route: route.fulfill(
+                content_type='text/html', body=READY))
+        selected = self.run_login(continuation)
+        self.assertEqual(self.context.pages, [self.page, selected])
+        self.assertEqual(selected.url, 'https://chatgpt.com/')
+        self.assertEqual(self.page.url, 'https://auth.openai.com/login')
+
     def test_continue_waits_through_challenge_and_slow_signin_ui(self):
         continued = []
         def continuation(_prompt):
@@ -75,6 +95,21 @@ class LoginReadinessBrowserTests(unittest.TestCase):
     def test_conversation_verification_words_are_not_cloudflare(self):
         self.page.set_content(READY + '<article>Cloudflare: Verify you are human. Just a moment.</article>')
         self.assertFalse(WORKER.is_cloudflare(self.page))
+
+    def test_blank_challenge_keeps_original_tab(self):
+        def continuation(_prompt):
+            self.page.set_content('<div id="challenge-running"></div>')
+        with self.assertRaises(WORKER.LoginNotReady):
+            self.run_login(continuation)
+        self.assertEqual(self.context.pages, [self.page])
+
+    def test_blank_page_recovers_in_same_context(self):
+        def continuation(_prompt):
+            self.page.set_content('<body></body>')
+            self.context.route('https://chatgpt.com/', lambda route: route.fulfill(
+                content_type='text/html', body=READY))
+        selected = self.run_login(continuation)
+        self.assertEqual(self.context.pages, [self.page, selected])
 
     def test_personalized_login_suggestions_do_not_request_signin(self):
         suggestions = (
@@ -101,6 +136,7 @@ class LoginReadinessBrowserTests(unittest.TestCase):
     def test_worker_viewport_keeps_account_menu_inside_resized_window(self):
         def launch(**options):
             options["headless"] = True
+            options["executable_path"] = os.getenv("BATCH_TEST_BROWSER")
             options["args"] += ["--window-size=1400,900"]
             return self.playwright.chromium.launch_persistent_context(**options)
         wrapper = SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=launch))
@@ -111,8 +147,11 @@ class LoginReadinessBrowserTests(unittest.TestCase):
                 page.set_content('<div id="account" style="position:fixed;bottom:0;height:40px">Account</div>')
                 cdp = context.new_cdp_session(page)
                 window = cdp.send('Browser.getWindowForTarget')
+                # Full Chromium includes the window frame in CDP bounds.
+                frame = page.evaluate('[outerWidth - innerWidth, outerHeight - innerHeight]')
                 cdp.send('Browser.setWindowBounds', {
-                    'windowId': window['windowId'], 'bounds': {'width': 1100, 'height': 700},
+                    'windowId': window['windowId'],
+                    'bounds': {'width': 1100 + frame[0], 'height': 700 + frame[1]},
                 })
                 page.wait_for_function('innerHeight === 700 && innerWidth === 1100')
                 geometry = page.evaluate("""() => ({innerHeight, outerHeight,
