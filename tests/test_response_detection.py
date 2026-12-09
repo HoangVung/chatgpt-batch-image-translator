@@ -74,6 +74,8 @@ class ResponseDetectionTests(unittest.TestCase):
             '<div>Our systems have detected <span>unusual activity</span> coming from your system. Please try again later.</div>',
             f'<div><span>{warning}</span><div><button>Retry</button></div></div>',
             '<div role="alert">Đã phát hiện hoạt động bất thường.</div>',
+            '<div role="alert">Đã phát hiện thấy hoạt động bất thường.</div>',
+            '<div>Đã phát hiện <strong>thấy hoạt động bất thường</strong>.</div>',
         ):
             self.page.set_content(f'<main>{markup}<textarea></textarea></main>')
             for worker in (self.worker, books):
