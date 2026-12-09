@@ -275,7 +275,11 @@ class FallbackCoordinatorTests(unittest.TestCase):
             with self.subTest(worker=module.__name__):
                 self._check_quota_fallback(module, limited_backup=True)
 
-    def _check_quota_fallback(self, worker, fail_first_image=False, limited_backup=False, upload_quota=False, no_fallback=False):
+    def test_gemini_switch_or_wait_without_failing_image(self):
+        for unavailable in (False, True):
+            self._check_quota_fallback(worker, gemini=True, no_fallback=unavailable)
+
+    def _check_quota_fallback(self, worker, fail_first_image=False, limited_backup=False, upload_quota=False, no_fallback=False, gemini=False):
         class Context:
             def __init__(self, page):
                 self.pages = [page]
@@ -316,6 +320,8 @@ class FallbackCoordinatorTests(unittest.TestCase):
                         side_effect=worker.composer.UploadQuotaError(quota_notice, detected_at=1234),
                     ):
                         worker.upload_image(page, image, service="chatgpt")
+                if gemini:
+                    raise worker.gemini_web.QuotaExhausted("Dịch", quota_notice)
                 raise worker.QuotaExhaustedError(quota_notice)
             if fail_first_image and len(process_calls) == 2:
                 raise RuntimeError("Image download failed")
@@ -323,7 +329,7 @@ class FallbackCoordinatorTests(unittest.TestCase):
         fake_playwright = object()
         with ExitStack() as stack:
             stack.enter_context(patch.object(worker, "RUN_MODE", "main"))
-            stack.enter_context(patch.object(worker, "SERVICE", "chatgpt"))
+            stack.enter_context(patch.object(worker, "SERVICE", "gemini" if gemini else "chatgpt"))
             stack.enter_context(patch.object(worker, "BATCH_SIZE", 2))
             stack.enter_context(patch.object(worker, "START_FROM", ""))
             stack.enter_context(patch.object(worker, "ensure_dirs"))
@@ -335,7 +341,10 @@ class FallbackCoordinatorTests(unittest.TestCase):
                  {"id": "one", "name": "One", "profile_dir": "profile-one"},
                  {"id": "two", "name": "Two", "profile_dir": "profile-two"},
             ]
-            config = {"auto_account_fallback_enabled": True}
+            config = {"auto_account_fallback_enabled": True, "between_images_seconds": 0}
+            if gemini:
+                config.update(gemini_accounts=accounts, active_gemini_account_id="one")
+                stack.enter_context(patch.object(worker.gemini_web, "check_usage"))
             if limited_backup:
                 accounts.insert(1, {"id": "waiting", "name": "Waiting", "profile_dir": "profile-waiting"})
                 config["image_quota_resets"] = {"waiting": worker.time.time() + 600, "two": 1}
@@ -366,7 +375,7 @@ class FallbackCoordinatorTests(unittest.TestCase):
             self.assertEqual(result["waiting_image"], "01_101.jpg")
             self.assertEqual(result["failure_count"], 0)
             self.assertEqual(result["completed_count"], 0)
-            self.assertEqual(events[0][1]["quota_kind"], "upload")
+            self.assertEqual(events[0][1]["quota_kind"], "gemini" if gemini else "upload")
             self.assertEqual(events[0][1]["evidence"], quota_notice)
             self.assertFalse(any(event[0] == "account_image_created" for event in events))
             self.assertTrue(first_context.closed)
@@ -387,7 +396,7 @@ class FallbackCoordinatorTests(unittest.TestCase):
         self.assertTrue(all(event[1]["account_id"] == "two" for event in created))
         self.assertEqual(events[0][1]["evidence"], quota_notice)
         if upload_quota:
-            self.assertEqual(events[0][1]["quota_kind"], "upload")
+            self.assertEqual(events[0][1]["quota_kind"], "gemini" if gemini else "upload")
             self.assertEqual(events[0][1]["detected_at"], 1234)
         self.assertTrue(first_context.closed)
 

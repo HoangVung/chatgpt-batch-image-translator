@@ -129,6 +129,40 @@ class GeminiWebTests(unittest.TestCase):
             self.assertEqual(model.call_count, 2)
         self.assertEqual(self.page.evaluate("sent"), [])
 
+    def test_usage_probe_distinguishes_current_and_weekly_and_closes_tab(self):
+        usage = "Mức sử dụng hiện tại Đã sử dụng 95% Đặt lại lúc 17:24 Hạn mức hằng tuần Đã sử dụng 10%"
+        self.assertIsNone(g.usage_evidence(usage))
+        self.assertIn("17:24", g.usage_evidence(usage.replace("95%", "100%")))
+        self.assertNotIn("17:24", g.usage_evidence(usage.replace("10%", "100%")))
+        self.assertIsNone(g.usage_evidence("100% used"))
+        self.assertIsNotNone(g.usage_evidence("Current usage 100% used Resets at 6:00 PM"))
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.route(g.URL, lambda route: route.fulfill(content_type="text/html", body=self.html))
+        page.goto(g.URL)
+        page.evaluate("history.pushState({}, '', '/u/2/app/abc')")
+        page.context.route("https://gemini.google.com/u/2/usage", lambda route: route.fulfill(
+            content_type="text/html; charset=utf-8", body=usage.replace("95%", "100%")))
+        with self.assertRaises(g.QuotaExhausted):
+            g.check_usage(page, "Kiểm tra")
+        self.assertEqual(page.context.pages, [page])
+        self.assertTrue(page.url.endswith("/u/2/app/abc"))
+
+    def test_only_confirmed_alerts_rotate(self):
+        self.page.evaluate("document.body.insertAdjacentHTML('beforeend', '<div role=alert></div>')")
+        self.page.locator("[role=alert]").evaluate("(el)=>el.textContent='Bạn đã đạt 95% hạn mức'")
+        g.guard(self.page, "Dịch")
+        for notice in ("You’ve reached your daily limit", "Bạn đã đạt đến hạn mức sử dụng"):
+            self.page.locator("[role=alert]").evaluate("(el,t)=>el.textContent=t", notice)
+            with self.assertRaises(g.QuotaExhausted):
+                g.guard(self.page, "Dịch")
+        for notice in ("Too many requests", "Verify you are human. You have reached your limit"):
+            self.page.locator("[role=alert]").evaluate("(el,t)=>el.textContent=t", notice)
+            with self.assertRaises(g.Paused) as error:
+                g.guard(self.page, "Dịch")
+            self.assertNotIsInstance(error.exception, g.QuotaExhausted)
+
     def test_quota_does_not_send(self):
         self.page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div role=alert>Đã hết lượt tạo ảnh</div>')""")
         with self.assertRaisesRegex(g.Paused, "hết lượt"):
@@ -276,6 +310,36 @@ class GeminiWebTests(unittest.TestCase):
         self.assertEqual(result, "Khu vườn")
         self.assertEqual(self.page.evaluate("sessionStorage.getItem('sends')"), "1")
 
+    def test_first_send_recovers_new_chat_id_without_resending(self):
+        chat = g.URL + "/page24"
+        self.page.evaluate("""url => {
+            send.onclick = () => {
+                sessionStorage.setItem('sends', Number(sessionStorage.getItem('sends')) + 1);
+                history.pushState({}, '', url);
+            };
+        }""", chat)
+        self.page.route(chat, lambda route: route.fulfill(
+            content_type="text/html; charset=utf-8",
+            body='<user-query>Copy</user-query><model-response>Garden</model-response>'))
+        with patch.object(g, "CONFIRM_SECONDS", .2):
+            self.assertEqual(g.submit(self.page, "Copy", "Chép", timeout=6, stable=.1), "Garden")
+        self.assertEqual(self.page.evaluate("sessionStorage.getItem('sends')"), "1")
+
+    def test_desktop_keeps_first_tab_open_and_continue_only_observes(self):
+        self.page.evaluate("() => {send.onclick=()=>sent.push('once')}")
+
+        def resume(_):
+            self.assertFalse(self.page.is_closed())
+            self.page.evaluate("""document.body.insertAdjacentHTML('beforeend',
+                '<user-query>Copy</user-query><model-response>Garden</model-response>')""")
+
+        with patch.dict(os.environ, {g.STOP_FILE_ENV: str(self.root / "stop")}), \
+                patch.object(g, "CONFIRM_SECONDS", .2), patch.object(g, "check_usage"), \
+                patch.object(g, "wait_for_continue", side_effect=resume) as wait:
+            self.assertEqual(g.submit(self.page, "Copy", "Chép", timeout=6, stable=.1), "Garden")
+        wait.assert_called_once()
+        self.assertEqual(self.page.evaluate("sent"), ["once"])
+
     def test_unconfirmed_submit_is_never_repeated(self):
         self.page.evaluate("() => {send.onclick=()=>sent.push('once')}")
         with self.assertRaisesRegex(g.Paused, "tránh gửi trùng"):
@@ -313,6 +377,41 @@ class GeminiWebTests(unittest.TestCase):
         }""", [old, new])
         self.assertEqual(g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1), new)
         self.assertEqual(self.page.evaluate("sent"), ["once"])
+
+    def test_image_in_middle_response_of_latest_query_downloads_once(self):
+        self.page.evaluate("""old => {
+            document.body.insertAdjacentHTML('beforeend',
+                '<div class="conversation-container"><user-query>Old</user-query><model-response><img src="'+old+'"></model-response></div>')
+            sent.push('copy', 'translation')
+            const submit = send.onclick
+            send.onclick = () => {
+                submit()
+                const group = document.createElement('div')
+                group.className = 'conversation-container'
+                group.append(document.querySelector('body > user-query'), document.querySelector('body > model-response'))
+                group.lastChild.insertAdjacentHTML('beforebegin','<model-response>Thinking</model-response>')
+                group.insertAdjacentHTML('beforeend','<model-response>Done</model-response>')
+                document.body.append(group)
+            }
+        }""", image_url())
+        src = g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1)
+        worker.download_gemini_image(self.page, self.dest, src)
+        self.assertEqual(self.page.evaluate("sent"), ["copy", "translation", "Test"])
+        with Image.open(self.dest) as im:
+            self.assertEqual(im.size, (840, 480))
+
+    def test_extra_query_blocks_image_even_if_result_exists(self):
+        self.page.evaluate("""() => {
+            sent.push('copy', 'translation')
+            const submit = send.onclick
+            send.onclick = () => {
+                submit()
+                document.body.insertAdjacentHTML('beforeend','<user-query>Other</user-query>')
+            }
+        }""")
+        with self.assertRaisesRegex(g.Paused, "ngoài dự kiến"):
+            g.submit(self.page, "Test", "Tạo ảnh", image=True, timeout=6, stable=.1)
+        self.assertEqual(self.page.evaluate("sent.length"), 3)
 
     def test_bad_fullsize_preserves_previous_file(self):
         self.data = b"<html>broken</html>"

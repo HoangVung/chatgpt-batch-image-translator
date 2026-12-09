@@ -27,6 +27,7 @@ from desktop.runtime import (
     load_settings,
     make_default_settings,
     normalize_chatgpt_accounts,
+    normalize_gemini_accounts,
     save_settings as write_settings,
     write_launch_snapshot,
     write_layout_launch_snapshot,
@@ -174,7 +175,7 @@ class WebApi:
         self._quota_expiry_error = None
         if changed:
             return self._push_event("quota_limits_changed", {
-                "accounts": self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", [])),
+                "accounts": self._quota_limits.snapshot(self._accounts()),
             })
         return None
 
@@ -277,11 +278,12 @@ class WebApi:
                 return
             if changed:
                 self._push_event("quota_limits_changed", {
-                    "accounts": self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", [])),
+                    "accounts": self._quota_limits.snapshot(self._accounts()),
                 })
             return
         mapping = {
             "account_quota_exhausted": (
+                "gemini_quota_log" if event.get("quota_kind") == "gemini" else
                 "account_upload_quota_log" if event.get("quota_kind") == "upload" else "account_quota_log",
                 {"name": event.get("account_name", "ChatGPT")},
             ),
@@ -302,13 +304,13 @@ class WebApi:
             if event_name == "account_quota_exhausted":
                 evidence = str(event.get("evidence") or "").strip()
                 if evidence:
-                    message += "\n  ChatGPT: " + evidence
+                    message += ("\n  Gemini: " if event.get("quota_kind") == "gemini" else "\n  ChatGPT: ") + evidence
                 try:
                     self._quota_limits.record(event)
                 except OSError as exc:
                     self._append_log("⚠ Không lưu được giờ dự kiến phục hồi quota: " + str(exc) + "\n")
                 self._push_event("quota_limits_changed", {
-                    "accounts": self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", [])),
+                    "accounts": self._quota_limits.snapshot(self._accounts()),
                 })
             self._append_log("\n" + message + "\n")
         if event_name == "job_waiting":
@@ -405,7 +407,7 @@ class WebApi:
         if self._last_attempted_account is None:
             return None
         account = dict(self._last_attempted_account)
-        configured = next((a for a in self.settings.get("chatgpt_accounts", []) if a["id"] == account["id"]), None)
+        configured = next((a for a in self._accounts() if a["id"] == account["id"]), None)
         if configured:
             account["name"] = configured["name"]
         return account
@@ -419,7 +421,7 @@ class WebApi:
         state["sequence"] = self.sequence
         state["run_id"] = self.run_id
         state["folder_progress"] = folder_progress
-        state["quota_limits"] = self._quota_limits.snapshot(self.settings.get("chatgpt_accounts", []))
+        state["quota_limits"] = self._quota_limits.snapshot(self._accounts())
         state["last_attempted_account"] = self._get_last_attempted_account()
         return json_safe(state)
 
@@ -578,7 +580,7 @@ class WebApi:
         self._configure_controller()
         self._remove_snapshot()
         launch_settings = self._public_settings()
-        if mode != "login" and launch_settings["service"] == "chatgpt":
+        if mode != "login":
             launch_settings["image_quota_resets"] = {
                 item["account_id"]: item["reset_at"]
                 for item in self._quota_limits.snapshot()
@@ -639,17 +641,30 @@ class WebApi:
         except Exception as exc:
             return failure(exc)
 
+    @property
+    def _accounts_key(self):
+        return self.settings["service"] + "_accounts"
+
+    @property
+    def _active_key(self):
+        return "active_" + self.settings["service"] + "_account_id"
+
+    def _accounts(self):
+        if self.settings["service"] == "gemini":
+            return normalize_gemini_accounts(self.settings, self.data_dir)
+        return normalize_chatgpt_accounts(self.settings, self.data_dir)
+
     def list_accounts(self) -> dict[str, Any]:
         return success({
-            "accounts": [dict(account) for account in normalize_chatgpt_accounts(self.settings, self.data_dir)],
-            "active_id": self.settings["active_chatgpt_account_id"],
+            "accounts": [dict(account) for account in self._accounts()],
+            "active_id": self.settings[self._active_key],
         })
 
     def select_account(self, account_id: Any) -> dict[str, Any]:
         try:
             self._require_idle()
             account = self._find_account(account_id)
-            self.settings["active_chatgpt_account_id"] = account["id"]
+            self.settings[self._active_key] = account["id"]
             self.settings["profile_dir"] = account["profile_dir"]
             self._settings_changed()
             return self.list_accounts()
@@ -660,11 +675,11 @@ class WebApi:
         try:
             self._require_idle()
             name = self._validate_account_name(name)
-            accounts = normalize_chatgpt_accounts(self.settings, self.data_dir)
+            accounts = self._accounts()
             if any(item["name"].casefold() == name.casefold() for item in accounts):
                 raise ValueError("account name already exists")
             safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("._-") or "account"
-            base = self.data_dir / f"chatgpt_auto_profile_{safe_name[:48]}"
+            base = self.data_dir / f"{self.settings['service']}_auto_profile_{safe_name[:48]}"
             existing = {item["profile_dir"] for item in accounts}
             candidate, suffix = base, 2
             while str(candidate) in existing or candidate.exists():
@@ -672,7 +687,7 @@ class WebApi:
                 suffix += 1
             account = {"id": f"account-{uuid.uuid4().hex}", "name": name, "profile_dir": str(candidate)}
             accounts.append(account)
-            self.settings["active_chatgpt_account_id"] = account["id"]
+            self.settings[self._active_key] = account["id"]
             self.settings["profile_dir"] = account["profile_dir"]
             self._settings_changed()
             return self.list_accounts()
@@ -684,7 +699,7 @@ class WebApi:
             self._require_idle()
             account = self._find_account(account_id)
             name = self._validate_account_name(name)
-            if any(item["id"] != account["id"] and item["name"].casefold() == name.casefold() for item in self.settings["chatgpt_accounts"]):
+            if any(item["id"] != account["id"] and item["name"].casefold() == name.casefold() for item in self.settings[self._accounts_key]):
                 raise ValueError("account name already exists")
             account["name"] = name
             self._settings_changed()
@@ -695,20 +710,22 @@ class WebApi:
     def remove_account(self, account_id: Any) -> dict[str, Any]:
         try:
             self._require_idle()
-            accounts = normalize_chatgpt_accounts(self.settings, self.data_dir)
+            accounts = self._accounts()
             if len(accounts) < 2:
-                raise ValueError("at least one ChatGPT account is required")
+                raise ValueError("at least one account is required")
             account = next((item for item in accounts if item["id"] == account_id), None)
             if account is None:
                 raise ValueError("unknown account")
             remaining = [item for item in accounts if item["id"] != account_id]
-            self.settings["chatgpt_accounts"] = remaining
-            active_id = self.settings.get("active_chatgpt_account_id")
+            self.settings[self._accounts_key] = remaining
+            active_id = self.settings.get(self._active_key)
             if active_id == account_id or not any(item["id"] == active_id for item in remaining):
                 active_id = remaining[0]["id"]
-            self.settings["active_chatgpt_account_id"] = active_id
+            self.settings[self._active_key] = active_id
             active = next(item for item in remaining if item["id"] == active_id)
             self.settings["profile_dir"] = active["profile_dir"]
+            if self.settings["service"] == "gemini":
+                self.settings["gemini_profile_dir"] = active["profile_dir"]
             self._settings_changed()
             return self.list_accounts()
         except Exception as exc:
@@ -719,7 +736,6 @@ class WebApi:
         if not selected.get("ok"):
             return selected
         try:
-            self.settings["service"] = "chatgpt"
             self._start("login")
             self._dispatch_once()
             return success({"state": self._snapshot()})
@@ -729,7 +745,7 @@ class WebApi:
     def _find_account(self, account_id: Any) -> dict[str, str]:
         if not isinstance(account_id, str):
             raise ValueError("account id must be a string")
-        account = next((item for item in normalize_chatgpt_accounts(self.settings, self.data_dir) if item["id"] == account_id), None)
+        account = next((item for item in self._accounts() if item["id"] == account_id), None)
         if account is None:
             raise ValueError("unknown account")
         return account
@@ -745,6 +761,7 @@ class WebApi:
             raise RuntimeError("stop the current batch before changing accounts")
 
     def _settings_changed(self) -> None:
+        self._accounts()
         write_settings(self.settings_path, self.settings)
         self.controller.mark_run_configuration_changed()
         self._configure_controller()
@@ -755,8 +772,9 @@ class WebApi:
             account = self._find_account(account_id)
         except ValueError:
             return
-        self.settings["active_chatgpt_account_id"] = account["id"]
+        self.settings[self._active_key] = account["id"]
         self.settings["profile_dir"] = account["profile_dir"]
+        self._accounts()
         write_settings(self.settings_path, self.settings)
 
     def set_language(self, code: Any) -> dict[str, Any]:

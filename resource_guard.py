@@ -37,6 +37,7 @@ def overlaps(left, right):
 
 def configured_profiles(settings):
     values = [a.get("profile_dir") for a in settings.get("chatgpt_accounts", [])]
+    values += [a.get("profile_dir") for a in settings.get("gemini_accounts", [])]
     values += [settings.get("profile_dir"), settings.get("gemini_profile_dir")]
     return sorted({canonical_path(path) for p in values if p
                    for path in (p, effective_profile_dir(p))})
@@ -45,8 +46,8 @@ def configured_profiles(settings):
 def workflow_resources(settings, mode="main"):
     active = canonical_path(settings.get("profile_dir"))
     profiles = {active, canonical_path(effective_profile_dir(settings.get("profile_dir")))}
-    if mode != "login" and settings.get("service", "chatgpt") == "chatgpt" and settings.get("auto_account_fallback_enabled", True):
-        profiles.update(canonical_path(path) for a in settings.get("chatgpt_accounts", [])
+    if mode != "login" and settings.get("auto_account_fallback_enabled", True):
+        profiles.update(canonical_path(path) for a in settings.get(settings.get("service", "chatgpt") + "_accounts", [])
                         for path in (a["profile_dir"], effective_profile_dir(a["profile_dir"])))
     result = [{"kind": "profile", "path": p} for p in sorted(profiles)]
     if mode != "login":

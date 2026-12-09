@@ -75,7 +75,13 @@ Với mỗi ảnh, app sẽ:
 
 Chọn **Google Gemini** trong sách cần chạy rồi bấm **Đăng nhập · Gemini Neon**. Có thể chọn thư mục hồ sơ Gemini đã đăng nhập ở mục hồ sơ trình duyệt. Lệnh thứ ba yêu cầu Gemini tạo ảnh mới với bản dịch tiếng Việt và giữ bố cục gốc ngay trong khung chat. Ứng dụng tự chọn **Neon** khi mở chat mới cho mỗi ảnh. Cả ba lệnh dùng chung cuộc trò chuyện trên Gemini Web. Không cần khóa API. Các sách còn lại giữ dịch vụ đã chọn.
 
-Ứng dụng chỉ lưu bản tải đầy đủ sau khi kiểm tra và chuyển thành PNG. Nếu không thể chọn Neon, hết lượt, chưa rõ lệnh đã gửi hay chưa hoặc tải ảnh thất bại, lô sẽ dừng. Xem lý do và tên ảnh trong nhật ký. Kiểm tra cuộc trò chuyện trước khi chạy lại vì lần chạy mới sẽ bắt đầu bằng một chat mới. Nếu cần đăng nhập lại, mở phiên đăng nhập trước khi chạy tiếp. Khi chạy lại một ảnh đã có kết quả, bản cũ được giữ cho tới khi bản mới hợp lệ.
+Để dùng 5 tài khoản Google, giữ hồ sơ Gemini đầu tiên, thêm 4 hồ sơ trong mục **Tài khoản** và đăng nhập một tài khoản Google khác nhau cho từng hồ sơ bằng nút **Đăng nhập · Gemini Neon**. Chọn tài khoản bắt đầu rồi bật **Tự chuyển tài khoản khi hết lượt**. Mỗi sách có danh sách riêng.
+
+Khi có nhiều hồ sơ, ứng dụng kiểm tra trang hạn mức lúc bắt đầu dùng từng hồ sơ trong lô. Mức hiện tại hoặc hằng tuần đạt 100%, hoặc thông báo rõ ràng đã hết lượt trong chat, sẽ kích hoạt chuyển tài khoản. Mức 95% vẫn dùng tiếp. Ứng dụng chạy lại ảnh đang dở từ đầu trong chat mới, bỏ qua hồ sơ dự phòng chưa đăng nhập và giữ ảnh ở trạng thái chờ nếu không còn tài khoản. Nếu Google yêu cầu xác minh, hãy kiểm tra trình duyệt.
+
+Nếu chưa thấy lệnh vừa gửi, ứng dụng thử mở lại đúng cuộc trò chuyện một lần khi có đường dẫn riêng và Gemini không còn xử lý. Nếu vẫn chưa xác nhận được, ứng dụng desktop giữ cửa sổ mở để anh chị kiểm tra. Khi thấy đúng lệnh trong chat, bấm **Tiếp tục** để ứng dụng đọc lại mà không gửi thêm. Nếu chưa thấy lệnh và không chắc Gemini đã nhận hay chưa, bấm **Dừng** rồi kiểm tra lịch sử trước khi chạy lại.
+
+Ứng dụng chỉ lưu bản tải đầy đủ sau khi kiểm tra và chuyển thành PNG. Nếu không thể chọn Neon, hết lượt mà không thể chuyển tài khoản hoặc tải ảnh thất bại, lô sẽ dừng. Xem lý do và tên ảnh trong nhật ký. Kiểm tra cuộc trò chuyện trước khi chạy lại vì lần chạy mới sẽ bắt đầu bằng một chat mới. Nếu cần đăng nhập lại, mở phiên đăng nhập trước khi chạy tiếp. Khi chạy lại một ảnh đã có kết quả, bản cũ được giữ cho tới khi bản mới hợp lệ.
 
 Tên đầu ra bao gồm cả hai số của file nguồn để không ghi đè giữa các ảnh. Ví dụ: `73_129.jpg` được lưu là `00073_00129VN.png`.
 Kết quả theo tên cũ như `00073VN.png` chỉ được tiếp tục nhận diện khi thư mục nguồn có đúng một ảnh của trang đó; các trang có nhiều ảnh sẽ được xử lý lại để tạo tên mới, tránh nhầm kết quả cũ.
@@ -279,7 +285,7 @@ For each image, the app will:
 7. Send the prompt `Tạo ảnh với bản dịch`.
 8. Download the generated image to the output folder.
 
-For Gemini Web, select **Google Gemini** per book and sign in to its dedicated Google profile. Each image starts a new chat with **Neon** selected. All three prompts stay in that chat. Only a validated full-size download is saved as PNG. If Neon is unavailable, a limit is reached, submission is uncertain or the download fails, check the log and the conversation before restarting the book. Restarting creates a new chat.
+For Gemini Web, select **Google Gemini** per book and sign in to its dedicated Google profile. Each image starts a new chat with **Neon** selected. All three prompts stay in that chat. Only a validated full-size download is saved as PNG. Add and sign in to one profile per Google account, then enable automatic switching to retry the unfinished image in a new chat when usage reaches 100% or Gemini explicitly reports exhaustion. If Neon is unavailable, no backup is available after exhaustion, submission is uncertain or the download fails, check the log and the conversation before restarting the book. Restarting creates a new chat.
 
 Output names include both source numbers to avoid collisions. For example, `73_129.jpg` is saved as `00073_00129VN.png`.
 Legacy output names such as `00073VN.png` are reused only when the input has exactly one image for that page; pages with multiple images are processed again under their unique names to avoid treating an ambiguous legacy result as complete.

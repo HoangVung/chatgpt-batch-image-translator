@@ -332,6 +332,27 @@ class WorkflowFrontendTests(unittest.TestCase):
         page.evaluate("acceptSnapshot(state, {...state.controller, sequence:state.sequence + 1, log_history:''});")
         self.assertEqual(page.locator('#log').text_content(), '')
 
+    def test_gemini_account_add_saves_service_and_login_uses_selected_profile(self):
+        page = self.page
+        page.evaluate("""() => {
+            window.pywebview.api.add_account = (name, id) => {
+                const settings = sessions.get(id).settings;
+                calls.push(['add', id, settings.service, name]);
+                return Promise.resolve({ok:true, data:{accounts:[...settings.gemini_accounts,
+                    {id:'new', name, profile_dir:'D:/google2'}], active_id:'new'}});
+            };
+        }""")
+        page.locator("#service").select_option("gemini")
+        page.locator("#account-name").fill("Google 2")
+        page.locator("#account-add").click()
+        page.wait_for_function("document.querySelector('#account-select').value === 'new'")
+        self.assertIn(["add", "book-1", "gemini", "Google 2"], page.evaluate("calls"))
+        self.assertEqual(page.locator("#profile-folder").input_value(), "D:/google2")
+        page.locator("#gemini-login").click()
+        page.wait_for_function("calls.some(c => c[0] === 'start_batch')")
+        self.assertEqual(page.evaluate("calls.filter(c => c[0] === 'save_settings').at(-1)[2].profile_dir"), "D:/google2")
+        self.assertIn(["start_batch", "book-1", "login"], page.evaluate("calls"))
+
     def test_sidebar_shows_all_four_books_and_background_account_switch(self):
         page = self.page
         page.evaluate("""() => {
@@ -357,7 +378,8 @@ class WorkflowFrontendTests(unittest.TestCase):
         page.locator('#tab-book-2').click()
         page.locator('#service').select_option('gemini')
         self.assertTrue(page.locator('#gemini-login').is_visible())
-        self.assertFalse(page.locator('#fallback').locator('..').is_visible())
+        self.assertTrue(page.locator('#fallback').locator('..').is_visible())
+        self.assertTrue(page.locator('#account-select').is_visible())
         self.assertIn('Google Gemini', second.text_content())
         self.assertNotIn('Demo-Personal', second.text_content())
         self.assertIn('Tài khoản hiện tại: Demo-Personal', first.text_content())

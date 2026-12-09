@@ -162,11 +162,17 @@ def normalize_chatgpt_accounts(raw_accounts, legacy_profile_dir=""):
 
 
 def get_chatgpt_accounts():
+    return ordered_accounts("chatgpt")
+
+
+def ordered_accounts(service):
+    if service == "gemini" and not CFG.get("gemini_accounts"):
+        return [{"id": "gemini-default", "name": "Gemini 1", "profile_dir": PROFILE_DIR}]
     accounts = normalize_chatgpt_accounts(
-        CFG.get("chatgpt_accounts"),
+        CFG.get(service + "_accounts"),
         legacy_profile_dir=PROFILE_DIR,
     )
-    active_id = str(CFG.get("active_chatgpt_account_id", "")).strip()
+    active_id = str(CFG.get("active_" + service + "_account_id", "")).strip()
     active = next((item for item in accounts if item["id"] == active_id), None)
     if active is None:
         normalized_profile = os.path.normcase(os.path.abspath(PROFILE_DIR))
@@ -787,8 +793,13 @@ def open_existing_chatgpt_account(playwright, account):
         os.makedirs(profile_dir, exist_ok=True)
         context = launch_persistent_context(playwright, profile_dir)
         page = context.pages[0] if context.pages else context.new_page()
-        page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
-        if wait_existing_chatgpt_session(page):
+        if SERVICE == "gemini":
+            page.goto(gemini_web.URL, wait_until="domcontentloaded")
+            ready = wait_signed_in_session(page, service="gemini", timeout=30)
+        else:
+            page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
+            ready = wait_existing_chatgpt_session(page)
+        if ready:
             minimize_own_browser(context)
             return context, page
         print(f"⚠ Bỏ qua {account['name']}: profile chưa đăng nhập hoặc chưa sẵn sàng")
@@ -2057,7 +2068,7 @@ def main():
         "pending_before": get_job_state(images)["pending"],
     }
 
-    accounts = get_chatgpt_accounts() if SERVICE == "chatgpt" else []
+    accounts = get_chatgpt_accounts() if SERVICE == "chatgpt" else ordered_accounts("gemini")
     current_account = accounts[0] if accounts else {
         "id": "current",
         "name": "Google Gemini" if SERVICE == "gemini" else "ChatGPT",
@@ -2118,6 +2129,7 @@ def main():
                 page = login_if_needed(page) or page
 
                 tried_account_ids = {current_account["id"]}
+                check_gemini_usage = SERVICE == "gemini" and len(accounts) > 1
                 waiting_for_account = False
 
                 for position, img in enumerate(batch):
@@ -2137,8 +2149,11 @@ def main():
                         try:
                             index = image_indices[img]
                             save_name = get_output_name(img)
+                            if check_gemini_usage:
+                                gemini_web.check_usage(page, "Kiểm tra hạn mức")
+                                check_gemini_usage = False
                             process_one(page, image_indices, img)
-                            if SERVICE == "chatgpt":
+                            if SERVICE in {"chatgpt", "gemini"}:
                                 emit_account_event(
                                     "account_image_created",
                                     account_id=current_account["id"],
@@ -2149,7 +2164,7 @@ def main():
                             batch_result["completed_count"] += 1
                             break
 
-                        except QuotaExhaustedError as quota_error:
+                        except (QuotaExhaustedError, gemini_web.QuotaExhausted) as quota_error:
                             emit_account_event(
                                 "account_quota_exhausted",
                                 account_id=current_account["id"],
@@ -2223,7 +2238,7 @@ def main():
 
                             if next_context is None:
                                 batch_result["waiting_quota"] = True
-                                batch_result["waiting_reason"] = "Không còn tài khoản ChatGPT dự phòng đã đăng nhập"
+                                batch_result["waiting_reason"] = "Không còn tài khoản dự phòng khả dụng" if SERVICE == "gemini" else "Không còn tài khoản ChatGPT dự phòng đã đăng nhập"
                                 batch_result["waiting_image"] = img.name
                                 emit_account_event(
                                     "job_waiting",
@@ -2237,6 +2252,7 @@ def main():
                             context = next_context
                             page = next_page
                             current_account = next_account
+                            check_gemini_usage = SERVICE == "gemini"
                             account_states[current_account["id"]] = {
                                 "name": current_account["name"],
                                 "state": "active",
@@ -2264,7 +2280,7 @@ def main():
 
                         except Exception as e:
                             if SERVICE == "gemini" and isinstance(e, (gemini_web.Paused, PlaywrightError)):
-                                reason = str(e) if isinstance(e, gemini_web.Paused) else "Trình duyệt chưa sẵn sàng"
+                                reason = str(e) if isinstance(e, gemini_web.Paused) else gemini_web.browser_error(e)
                                 print(f"Gemini • {img.name} • {reason}")
                                 batch_result.update(gemini_paused=True, waiting_image=img.name,
                                                     waiting_reason=f"Gemini • {reason}")

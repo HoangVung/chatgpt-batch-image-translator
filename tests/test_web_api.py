@@ -304,6 +304,21 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(frozen.command, ["TranslatorWeb.exe", "--worker"])
         self.assertEqual(frozen.env["PLAYWRIGHT_BROWSERS_PATH"], str(PROJECT_ROOT / "ms-playwright"))
 
+    def test_gemini_five_profiles_switch_and_persist_independently(self):
+        self.assertTrue(self.api.save_settings({"service": "gemini"})["ok"])
+        initial = self.api.settings["profile_dir"]
+        for index in range(2, 6):
+            data = self.api.add_account(f"Google {index}")["data"]
+        self.assertEqual(len({a["profile_dir"] for a in data["accounts"]}), 5)
+        self.api._select_worker_account(data["accounts"][2]["id"])
+        saved = load_settings(self.settings_path, make_default_settings(self.data_dir))
+        self.assertEqual(saved["gemini_profile_dir"], data["accounts"][2]["profile_dir"])
+        self.assertEqual(saved["active_chatgpt_account_id"], "default")
+        self.assertEqual(len(saved["chatgpt_accounts"]), 1)
+        for account in data["accounts"][1:]:
+            self.assertTrue(self.api.remove_account(account["id"])["ok"])
+        self.assertEqual(self.api.settings["gemini_profile_dir"], initial)
+
     def test_account_crud_preserves_profiles_and_active_account(self):
         added = self.api.add_account("Business 2")
         self.assertTrue(added["ok"])

@@ -51,7 +51,10 @@ function renderQuotaRows(button, target) {
     container.className = "workflow-quota";
     button.append(container);
   }
-  const records = target.controller.quota_limits || [];
+  const service = target.draft?.service || target.settings.service;
+  const otherAccounts = service === "gemini" ? target.settings.chatgpt_accounts : target.settings.gemini_accounts;
+  const records = (target.controller.quota_limits || []).filter(item =>
+    !otherAccounts?.some(account => account.id === item.account_id));
   const signature = JSON.stringify([state.language, records.map(item => ({...item,
     estimate_due: item.reset_at != null && item.reset_at * 1000 <= Date.now(),
   }))]);
@@ -118,10 +121,10 @@ function renderTabs() {
     const folder = c.folder_progress || {};
     const folderStatus = t("tab_folder_progress", {done: folder.done ?? "—", total: folder.total ?? "—"});
     const settings = {...target.settings, ...target.draft};
-    const currentAccount = (settings.chatgpt_accounts || []).find(item => item.id === settings.active_chatgpt_account_id);
+    const currentAccount = (settings[`${settings.service}_accounts`] || []).find(item => item.id === settings[`active_${settings.service}_account_id`]);
     const lastAttemptedAccount = c.last_attempted_account;
-    const accountLabel = settings.service === "gemini" ? "Google Gemini" : t("tab_account", {name: currentAccount?.name || "—"});
-    const lastAccountLabel = settings.service === "chatgpt" && lastAttemptedAccount
+    const accountLabel = (settings.service === "gemini" ? "Google Gemini · " : "") + t("tab_account", {name: currentAccount?.name || "—"});
+    const lastAccountLabel = lastAttemptedAccount && (settings[`${settings.service}_accounts`] || []).some(a => a.id === lastAttemptedAccount.id)
       ? t("tab_last_attempted_account", {name: lastAttemptedAccount.name}) : "";
     setText(button.querySelector(".workflow-status"), status);
     setText(button.querySelector(".workflow-folder-progress"), folderStatus);
@@ -247,7 +250,7 @@ function updatePathPresentation() {
 function renderLayoutOptions() {
   const gemini = $("#service").value === "gemini";
   $("#gemini-login").classList.toggle("hidden", !gemini);
-  $("#fallback").closest("label").classList.toggle("hidden", gemini);
+  $("#account-login").classList.toggle("hidden", gemini);
   $("#layout-settings").classList.toggle("hidden", gemini);
   $("#layout-profile-options").classList.toggle("hidden", !$("#layout-consistency").checked);
 }
@@ -288,7 +291,6 @@ function renderSettings() {
   $("#theme").value = settings.theme;
   state.language = settings.language;
   setTheme(settings.theme);
-  $("#accounts-card").classList.toggle("hidden", settings.service !== "chatgpt");
   renderAccounts();
   if (state.accountNameDraft !== undefined) $("#account-name").value = state.accountNameDraft;
   updatePathPresentation();
@@ -296,14 +298,15 @@ function renderSettings() {
 }
 
 function renderAccounts() {
-  const accounts = state.settings.chatgpt_accounts || [];
+  const settings = {...state.settings, ...state.draft};
+  const accounts = settings[`${settings.service}_accounts`] || [];
   const select = $("#account-select");
   select.replaceChildren();
   accounts.forEach((account) => {
     const option = document.createElement("option");
     option.value = account.id;
     option.textContent = account.name;
-    option.selected = account.id === state.settings.active_chatgpt_account_id;
+    option.selected = account.id === settings[`active_${settings.service}_account_id`];
     select.append(option);
   });
   const active = accounts.find((item) => item.id === select.value);
@@ -442,8 +445,8 @@ window.batchTranslatorReceive = (message) => {
     };
   }
   if (message.type === "account_event" && payload.event?.event === "account_switched") {
-    target.settings.active_chatgpt_account_id = payload.event.account_id;
-    const account = target.settings.chatgpt_accounts.find((item) => item.id === payload.event.account_id);
+    target.settings[`active_${target.settings.service}_account_id`] = payload.event.account_id;
+    const account = target.settings[`${target.settings.service}_accounts`].find((item) => item.id === payload.event.account_id);
     if (account) {
       target.settings.profile_dir = account.profile_dir;
       if (target.draft) target.draft.profile_dir = account.profile_dir;
@@ -607,16 +610,14 @@ function bind() {
   });
   $("#service").addEventListener("change", () => {
     const service = $("#service").value;
-    if (service === "chatgpt") {
-      const active = state.settings.chatgpt_accounts.find((item) => item.id === state.settings.active_chatgpt_account_id);
-      if (active) $("#profile-folder").value = active.profile_dir;
-    } else {
-      $("#profile-folder").value = state.settings.gemini_profile_dir;
-    }
-    $("#accounts-card").classList.toggle("hidden", service !== "chatgpt");
+    const active = state.settings[`${service}_accounts`]?.find(item => item.id === state.settings[`active_${service}_account_id`]);
+    $("#profile-folder").value = active?.profile_dir || state.settings.gemini_profile_dir;
     renderLayoutOptions();
     captureDraft();
+    renderAccounts();
+    delete state.accountNameDraft;
     updatePathPresentation();
+    renderController();
   });
   $("#account-select").addEventListener("change", (event) => accountAction("select_account", event.target.value));
   $("#account-add").addEventListener("click", () => accountAction("add_account", null, $("#account-name").value));
@@ -657,10 +658,11 @@ async function accountAction(method, id, name) {
   target.launchPending = true;
   renderController();
   try {
+    if (target.draft.service !== target.settings.service) await save(false, target);
     const args = method === "add_account" ? [name] : method === "rename_account" ? [id, name] : [id];
     const data = await sessionApi(target, method, ...args);
-    target.settings.chatgpt_accounts = data.accounts;
-    target.settings.active_chatgpt_account_id = data.active_id;
+    target.settings[`${target.settings.service}_accounts`] = data.accounts;
+    target.settings[`active_${target.settings.service}_account_id`] = data.active_id;
     const account = data.accounts.find((item) => item.id === data.active_id);
     target.settings.profile_dir = account.profile_dir;
     if (target.draft) target.draft.profile_dir = account.profile_dir;

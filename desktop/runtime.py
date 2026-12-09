@@ -20,6 +20,8 @@ SETTINGS_KEYS = {
     "download_folder",
     "profile_dir",
     "gemini_profile_dir",
+    "gemini_accounts",
+    "active_gemini_account_id",
     "chatgpt_accounts",
     "active_chatgpt_account_id",
     "auto_account_fallback_enabled",
@@ -71,6 +73,9 @@ def make_default_settings(data_dir: Path) -> dict[str, Any]:
         "download_folder": str(data_dir / "images_vn"),
         "profile_dir": str(data_dir / "chatgpt_auto_profile"),
         "gemini_profile_dir": str(data_dir / "gemini_auto_profile"),
+        "gemini_accounts": [{"id": "gemini-default", "name": "Gemini 1",
+                             "profile_dir": str(data_dir / "gemini_auto_profile")}],
+        "active_gemini_account_id": "gemini-default",
         "chatgpt_accounts": [{
             "id": "default",
             "name": "ChatGPT 1",
@@ -94,6 +99,7 @@ def make_default_settings(data_dir: Path) -> dict[str, Any]:
 def copy_default_settings(defaults: Mapping[str, Any]) -> dict[str, Any]:
     return {
         **defaults,
+        "gemini_accounts": [dict(account) for account in defaults.get("gemini_accounts", [])],
         "chatgpt_accounts": [dict(account) for account in defaults["chatgpt_accounts"]],
     }
 
@@ -110,6 +116,8 @@ def load_settings(path: Path, defaults: Mapping[str, Any]) -> dict[str, Any]:
                 settings["chatgpt_accounts"] = []
             if "active_chatgpt_account_id" not in saved:
                 settings["active_chatgpt_account_id"] = ""
+            if "gemini_accounts" not in saved:
+                settings["gemini_accounts"] = []
             if "gemini_profile_dir" not in saved:
                 settings["gemini_profile_dir"] = ""
             return settings
@@ -165,11 +173,11 @@ def write_layout_launch_snapshot(settings: Mapping[str, Any], settings_file: Pat
     return path.resolve()
 
 
-def normalize_chatgpt_accounts(settings: dict[str, Any], data_dir: Path) -> list[dict[str, str]]:
+def _account_list(settings, key):
     accounts: list[dict[str, str]] = []
     seen_ids: set[str] = set()
     seen_names: set[str] = set()
-    raw_accounts = settings.get("chatgpt_accounts", [])
+    raw_accounts = settings.get(key, [])
     if isinstance(raw_accounts, list):
         for raw in raw_accounts:
             if not isinstance(raw, dict):
@@ -184,6 +192,27 @@ def normalize_chatgpt_accounts(settings: dict[str, Any], data_dir: Path) -> list
             seen_ids.add(account_id)
             seen_names.add(folded)
 
+    return accounts
+
+
+def normalize_gemini_accounts(settings, data_dir):
+    accounts = _account_list(settings, "gemini_accounts")
+    if not accounts:
+        profile = settings.get("gemini_profile_dir") or (
+            settings.get("profile_dir") if settings.get("service") == "gemini" else None)
+        accounts = [{"id": "gemini-default", "name": "Gemini 1",
+                     "profile_dir": profile or str(data_dir / "gemini_auto_profile")}]
+    if len(accounts) == 1 and accounts[0]["id"] == "gemini-default" and settings.get("gemini_profile_dir"):
+        accounts[0]["profile_dir"] = settings["gemini_profile_dir"]
+    active = next((a for a in accounts if a["id"] == settings.get("active_gemini_account_id")), accounts[0])
+    settings["gemini_accounts"] = accounts
+    settings["active_gemini_account_id"] = active["id"]
+    settings["gemini_profile_dir"] = active["profile_dir"]
+    return accounts
+
+
+def normalize_chatgpt_accounts(settings: dict[str, Any], data_dir: Path) -> list[dict[str, str]]:
+    accounts = _account_list(settings, "chatgpt_accounts")
     service = str(settings.get("service", "chatgpt")).lower()
     legacy_profile = str(settings.get("profile_dir", "")).strip()
     if not accounts:
@@ -205,6 +234,7 @@ def normalize_chatgpt_accounts(settings: dict[str, Any], data_dir: Path) -> list
     settings["chatgpt_accounts"] = accounts
     settings["active_chatgpt_account_id"] = active_id
     settings["gemini_profile_dir"] = gemini_profile
+    normalize_gemini_accounts(settings, data_dir)
     return accounts
 
 
@@ -237,7 +267,7 @@ def apply_form_settings(current: dict[str, Any], payload: Any, data_dir: Path) -
     updated = {**deepcopy(current), **payload}
     read_delays(updated)
     normalize_chatgpt_accounts(updated, data_dir)
-    profile = str(updated.get("profile_dir", "")).strip()
+    profile = str(payload.get("profile_dir", "")).strip()
     if updated["service"] == "chatgpt":
         account = get_active_chatgpt_account(updated, data_dir)
         if profile:
@@ -245,6 +275,8 @@ def apply_form_settings(current: dict[str, Any], payload: Any, data_dir: Path) -
         updated["profile_dir"] = account["profile_dir"]
     else:
         if profile:
+            active = next(a for a in updated["gemini_accounts"] if a["id"] == updated["active_gemini_account_id"])
+            active["profile_dir"] = profile
             updated["gemini_profile_dir"] = profile
         updated["profile_dir"] = updated["gemini_profile_dir"]
     return updated

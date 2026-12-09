@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from playwright.sync_api import Error, TimeoutError
-from worker_control import check_stop_requested, cooperative_sleep as sleep
+from worker_control import STOP_FILE_ENV, check_stop_requested, cooperative_sleep as sleep, wait_for_continue
 
 URL = "https://gemini.google.com/app"
 DEFAULT_MODEL = "Neon"
@@ -32,6 +32,72 @@ class Paused(RuntimeError):
     """Keep the image pending and prevent automatic resubmission."""
 
 
+class QuotaExhausted(Paused):
+    def __init__(self, stage, evidence):
+        self.evidence = evidence
+        self.detected_at = time.time()
+        self.quota_kind = "gemini"
+        super().__init__(f"{stage} • Gemini đã hết lượt")
+
+
+# A retry timer, temporary throttling or an almost-full warning alone is ambiguous.
+EXHAUSTED = re.compile(
+    r"\b(?:you(?:['’]ve| have)?|bạn(?: hiện)?(?: đã)?)\s+(?:reached|hit|exceeded|run out of|"
+    r"đạt(?: đến)?|vượt(?: quá)?|dùng hết|sử dụng hết|hết)\s+[^.!?\n]{0,65}?"
+    r"(?:limit\b|quota\b|generations\b|giới hạn|hạn mức|lượt)|"
+    r"\b(?:đã (?:đạt(?: đến)?|vượt(?: quá)?|hết|dùng hết|sử dụng hết)|không còn) "
+    r"(?:giới hạn|hạn mức|lượt)|\b(?:limit|quota) (?:has been )?(?:reached|exceeded|exhausted)\b|"
+    r"\b(?:giới hạn|hạn mức)[^.!?\n]{0,45} đã (?:hết|đạt|bị vượt)|"
+    r"\b(?:you(?:['’]ve| have) used (?:up )?all|you have no more) [^.!?\n]{0,45}(?:generations|requests|images|prompts)", re.I)
+USAGE_SECTION = re.compile(r"mức sử dụng hiện tại|hạn mức h[ằà]ng tuần|current usage|weekly limit", re.I)
+FULL = re.compile(r"(?:đã sử dụng|used)\s*100\s*%|(?<![\d.,])100\s*%\s*used", re.I)
+
+
+def exhaustion_notice(text):
+    if re.search(r"\b(?:almost|nearly|sắp|gần)\b|(?<!\d)\d{1,2}\s*%", text, re.I):
+        return False
+    return bool(EXHAUSTED.search(text))
+
+
+def usage_evidence(text):
+    """Keep each percentage and its reset time within its own usage section."""
+    sections = list(USAGE_SECTION.finditer(text))
+    for index in reversed(range(len(sections))):
+        start = sections[index].start()
+        end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
+        block = " ".join(text[start:end].split())[:200]
+        if FULL.search(block):
+            return block
+    return None
+
+
+def check_usage(page, stage):
+    """Read the signed-in profile in a separate tab, preserving any pending turn."""
+    current = urlparse(page.url)
+    if current.netloc != "gemini.google.com":
+        return
+    prefix = re.match(r"^/u/\d+/", current.path)
+    usage = None
+    try:
+        usage = page.context.new_page()
+        usage.goto("https://gemini.google.com" + (prefix.group() if prefix else "/") + "usage",
+                   wait_until="domcontentloaded", timeout=12000)
+        usage.get_by_text(re.compile(r"\d+\s*%")).first.wait_for(timeout=5000)
+        dest = urlparse(usage.url)
+        if dest.scheme == "https" and dest.netloc == current.netloc and re.fullmatch(r"/(?:u/\d+/)?usage/?", dest.path):
+            evidence = usage_evidence(usage.locator("body").inner_text(timeout=2000))
+            if evidence:
+                raise QuotaExhausted(stage, evidence)
+    except Error:
+        print("Gemini • chưa đọc được trang hạn mức, theo dõi thông báo trong chat")
+    finally:
+        if usage is not None:
+            try:
+                usage.close()
+            except Error:
+                pass
+
+
 def guard(page, stage, *, allow_usage=False):
     check_stop_requested()
     url = urlparse(page.url)
@@ -41,16 +107,22 @@ def guard(page, stage, *, allow_usage=False):
         raise Paused(f"{stage} • cần đăng nhập lại Google")
     alerts = " ".join(page.locator('[role=alert]:visible, [role=status]:visible, '
                                    'mat-snack-bar-container:visible, [role=dialog]:visible').all_inner_texts())
-    if LIMIT.search(alerts):
-        raise Paused(f"{stage} • Gemini đã hết lượt")
     if re.search(r"unusual (?:traffic|activity)|lưu lượng truy cập bất thường|verify you are human|xác minh bạn là người", alerts, re.I):
         raise Paused(f"{stage} • Google yêu cầu xác minh")
+    if exhaustion_notice(alerts):
+        raise QuotaExhausted(stage, alerts[:500])
+    if LIMIT.search(alerts) and not re.search(r"\b(?:almost|nearly|sắp|gần)\b|(?<!\d)\d{1,2}\s*%", alerts, re.I):
+        raise Paused(f"{stage} • Gemini yêu cầu chờ, chưa xác nhận hết hạn mức")
     # Playwright may deliver a navigation event during any of the checks above.
     url = urlparse(page.url)
     if url.scheme != "https" or url.netloc != "gemini.google.com":
         raise Paused(f"{stage} • cần đăng nhập lại Google")
-    if allow_usage and re.fullmatch(r"/(?:u/\d+/)?usage/?", url.path):
-        return url
+    if re.fullmatch(r"/(?:u/\d+/)?usage/?", url.path):
+        evidence = usage_evidence(page.locator("body").inner_text(timeout=2000))
+        if evidence:
+            raise QuotaExhausted(stage, evidence)
+        if allow_usage:
+            return url
     if not re.match(r"^/(?:u/\d+/)?app(?:/|$)", url.path):
         raise Paused(f"{stage} • trang hiện tại không còn là cuộc trò chuyện Gemini")
     return url
@@ -165,6 +237,8 @@ def prepare_image(page, source):
             wait_attached(page)
             guard(page, "Tải lên")
             return
+        except QuotaExhausted:
+            raise
         except (Paused, Error) as exc:
             current = urlparse(page.url)
             if (current.scheme != "https" or current.netloc != "gemini.google.com"
@@ -231,6 +305,41 @@ def candidates(turn):
     ).map(i => i.currentSrc || i.src)""")
 
 
+def latest_responses(page):
+    """Gemini can render several response blocks for a single user query."""
+    query = page.locator(QUERY).last
+    container = query.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),"
+                              "' conversation-container ')][1]")
+    if container.count():
+        return container.locator(TURN)
+    # Flat chat markup: only include responses following the last query.
+    return query.locator("xpath=following-sibling::model-response").filter(visible=True)
+
+
+def wait_for_missing_turn(page, stage, prompt, counts):
+    """Leave the original tab open. Continue only observes the existing turn."""
+    editor = page.locator(EDITOR)
+    draft = "không thấy ô nhập"
+    if editor.count() == 1:
+        content = editor.inner_text(timeout=2000).strip()
+        draft = "còn nguyên lệnh" if content == prompt else ("trống" if not content else "đã thay đổi")
+    print(f"Gemini • {stage} • {counts} • ô nhập: {draft} • số tệp: {attachment_count(page)}")
+    if not os.environ.get(STOP_FILE_ENV):
+        raise Paused(f"{stage} • {counts}, đã dừng để tránh gửi trùng")
+    check_usage(page, stage)
+    try:
+        page.bring_to_front()
+    except Error:
+        pass
+    print("\nMANUAL_ACTION_REQUIRED")
+    print(f"Gemini • {stage} • đang giữ cửa sổ để kiểm tra. Không gửi lại nếu lệnh đã xuất hiện.")
+    print("Khi thấy đúng lệnh trong chat này, bấm Tiếp tục để kiểm tra lại. Bấm Dừng để kết thúc lô.", flush=True)
+    try:
+        wait_for_continue("Chờ kiểm tra Gemini... ")
+    except EOFError as exc:
+        raise Paused(f"{stage} • mất kết nối với ứng dụng") from exc
+
+
 def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, stable=4):
     """Submit once. Only a new user turn followed by its model turn can complete it."""
     guard(page, stage)
@@ -265,8 +374,17 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
     confirm_since = start
     restored = False
     last, since = None, start
+    extra_since = None
+    checked_usage = False
     while time.monotonic() - start < timeout:
         current = guard(page, stage, allow_usage=bool(can_restore))
+        # The first send starts at /app. Gemini assigns its conversation ID
+        # asynchronously, so the pre-click URL alone cannot recover this turn.
+        if (not can_restore and u == n == 0 and re.fullmatch(r"/(?:u/\d+/)?app/?", chat.path)
+                and re.fullmatch(re.escape(chat.path.rstrip("/")) + r"/[\w-]+/?", current.path)):
+            chat = current
+            can_restore = True
+            confirm_since = time.monotonic()
         if can_restore and re.fullmatch(r"/(?:u/\d+/)?usage/?", current.path):
             check_stop_requested()
             if restored:
@@ -275,36 +393,48 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
             page.goto(chat.geturl(), wait_until="domcontentloaded", timeout=30000)
             restored = True
             confirm_since = time.monotonic()
-            last = None
+            last = extra_since = None
             continue
         if can_restore and current.path != chat.path:
             raise Paused(f"{stage} • không khôi phục được đúng cuộc trò chuyện")
         now = time.monotonic()
         user_count = users.count()
-        if user_count > u + 1 or turns.count() > n + 1:
-            raise Paused(f"{stage} • có lượt ngoài dự kiến")
+        if image and user_count > u + 1:
+            # During rendering Gemini may briefly duplicate the query as well.
+            extra_since = now if extra_since is None else extra_since
+            last = None
+            if now - extra_since < 3:
+                sleep(.5)
+                continue
+        if user_count > u + 1 or (not image and turns.count() > n + 1):
+            raise Paused(f"{stage} • có lượt ngoài dự kiến ({user_count} lệnh, {turns.count()} phản hồi)")
+        extra_since = None
         queries = users.all_inner_texts()
         if can_restore and urlparse(page.url).path != current.path:
             continue
         if user_count != u + 1 or len(queries) != u + 1 or prompt not in queries[-1]:
             last = None
             if now - confirm_since > CONFIRM_SECONDS:
-                if (can_restore and not restored and user_count == u and turns.count() == n
-                        and not page.locator(BUSY).count()):
+                if page.locator(BUSY).count():
+                    sleep(.5)
+                    continue
+                if can_restore and not restored and user_count == u and turns.count() == n:
                     print(f"Gemini • {stage} • mở lại đúng chat để kiểm tra lệnh đã gửi")
                     page.goto(chat.geturl(), wait_until="domcontentloaded", timeout=30000)
                     restored = True
                     confirm_since = time.monotonic()
                     continue
-                raise Paused(f"{stage} • chưa xác nhận được lệnh mới ({user_count}/{u + 1} lệnh, "
-                             f"{turns.count()} phản hồi), đã dừng để tránh gửi trùng")
-        elif turns.count() == n + 1:
-            turn = turns.last
+                counts = f"chưa xác nhận được lệnh mới ({user_count}/{u + 1} lệnh, {turns.count()} phản hồi)"
+                paused_at = time.monotonic()
+                wait_for_missing_turn(page, stage, prompt, counts)
+                confirm_since = time.monotonic()
+                start += confirm_since - paused_at
+                continue
+        elif image or turns.count() == n + 1:
+            turn = latest_responses(page) if image else turns.last
             # Thinking summaries can precede an empty answer for several seconds.
             text = re.split(r"(?im)^\s*(?:Gemini đã nói|Gemini said)\s*$",
-                            turn.inner_text(), maxsplit=1)[-1].strip()
-            if LIMIT.search(text[:350]):
-                raise Paused(f"{stage} • Gemini đã hết lượt")
+                            "\n".join(turn.all_inner_texts()), maxsplit=1)[-1].strip()
             busy = bool(page.locator(BUSY).count())
             urls = list(dict.fromkeys(src for src in candidates(turn) if src not in old)) if image else []
             state = (text, urls)
@@ -317,6 +447,13 @@ def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, sta
                     raise Paused(f"{stage} • có nhiều ảnh kết quả")
                 if urls:
                     return urls[0]
+                if len(text) <= 500 and EXHAUSTED.match(text) and exhaustion_notice(text):
+                    raise QuotaExhausted(stage, text)
+                if image and text and not checked_usage and now - since >= max(10, stable):
+                    checked_usage = True
+                    check_usage(page, stage)
+                if LIMIT.search(text[:350]):
+                    raise Paused(f"{stage} • Gemini yêu cầu chờ, chưa xác nhận hết hạn mức")
                 if image and re.search(
                         r"(?:tôi|mình) chỉ có thể tạo (?:ra )?văn bản|I can only (?:generate|produce) text", text, re.I):
                     raise Paused(f"{stage} • Gemini chỉ trả văn bản")
@@ -333,9 +470,11 @@ def download(page, destination, src, normalize, validate):
     path = Path(destination)
     for attempt in range(3):
         guard(page, "Tải ảnh")
-        turn = page.locator(TURN).last
-        if candidates(turn) != [src]:
+        responses = latest_responses(page)
+        matching = [block for block in responses.all() if src in candidates(block)]
+        if len(matching) != 1 or set(candidates(responses)) != {src}:
             raise Paused("Tải ảnh • không còn xác định được đúng ảnh")
+        turn = matching[0]
         imgs = turn.locator("img:visible")
         index = imgs.evaluate_all("(imgs, src) => imgs.findIndex(i => (i.currentSrc || i.src) === src)", src)
         if index < 0:
