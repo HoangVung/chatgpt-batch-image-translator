@@ -1129,6 +1129,8 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
             # A click can dispatch before Playwright reports a timeout.
             if SERVICE == "chatgpt":
                 stop_on_unusual_activity(page)
+                if text == PROMPT_CHEP_LAI:
+                    composer.require_single_attachment(page)
             action_attempted = True
             if not click_send_button(page):
                 raise SendNotReadyError('Nút gửi vừa thay đổi; chưa gửi prompt, không thử Enter.')

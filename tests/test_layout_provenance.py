@@ -179,6 +179,9 @@ class WorkerHookTests(unittest.TestCase):
     def function(self,name,worker,namespace):
         tree=ast.parse((ROOT/worker).read_text(encoding='utf8'))
         fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name==name)
+        namespace.setdefault('PROMPT_CHEP_LAI', 'chép lại nguyên văn')
+        namespace.update(CFG={}, pause_between_steps=lambda *a: None,
+                         stop_on_unusual_activity=lambda page: None, QuotaExhaustedError=RuntimeError)
         exec(compile(ast.Module(body=[fn],type_ignores=[]),worker,'exec'),namespace)
         return namespace[name]
     def test_send_hooks_off_and_failure_keep_existing_send_and_wait(self):

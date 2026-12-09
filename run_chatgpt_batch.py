@@ -1227,6 +1227,8 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     pass
             if SERVICE == "chatgpt":
                 stop_on_unusual_activity(page)
+                if text == PROMPT_CHEP_LAI:
+                    composer.require_single_attachment(page)
             action_attempted = True
             try:
                 if click_send_button(page):

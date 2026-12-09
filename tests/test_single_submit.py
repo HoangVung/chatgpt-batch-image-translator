@@ -10,7 +10,9 @@ class SingleSubmitTests(unittest.TestCase):
         for confirmed in (True, False):
             page = Mock()
             click = Mock(side_effect=TimeoutError("ElementHandle.click"))
-            with self.subTest(confirmed=confirmed), patch.multiple(
+            with self.subTest(confirmed=confirmed), patch.object(
+                standard.composer, "require_single_attachment"
+            ), patch.multiple(
                 standard, sleep=Mock(), wait_if_cloudflare=Mock(), wait_prompt_ready=Mock(return_value=True),
                 safe_click_prompt=Mock(), clear_prompt_box=Mock(), fill_prompt_box=Mock(),
                 get_prompt_text=Mock(return_value=standard.PROMPT_CHEP_LAI),

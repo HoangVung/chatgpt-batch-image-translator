@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from worker_control import check_stop_requested
+from worker_control import WorkerStopRequested, check_stop_requested
 
 EDITORS = (
     '#prompt-textarea, textarea[name="prompt-textarea"], #mobile-composer-prompt, '
@@ -44,15 +44,6 @@ PROBE = r"""() => {
    }
  }
  const attachmentSelector='[data-testid*="attachment"],.composer-attachment-surface,[data-testid*="upload"]';
- const attachments=root?Array.from(root.querySelectorAll('img')).filter(img=>{
-   if(!visible(img)||img.closest(outside))return false;
-   const r=img.getBoundingClientRect(), src=img.currentSrc||img.getAttribute('src')||'';
-   const icon=!src.startsWith('data:')&&!src.startsWith('blob:')&&/avatar|emoji|icon/i.test(src);
-   return r.width>40&&r.height>40&&img.complete&&img.naturalWidth>0&&!icon&&!src.startsWith('data:image/svg');
- }):[];
- const uploadNodes=root?Array.from(root.querySelectorAll(attachmentSelector)):[];
- const uploading=uploadNodes.some(el=>visible(el)&&(el.matches('[aria-busy="true"],[role="progressbar"]')||Array.from(el.querySelectorAll('[role="progressbar"],[aria-busy="true"]')).some(visible))) || !!(root && Array.from(root.querySelectorAll('[role="progressbar"]')).some(visible));
- const uploadError=uploadNodes.some(el=>visible(el)&&Array.from(el.querySelectorAll('[role="alert"],[data-testid*="error"]')).some(visible));
  const generationSelector='button[data-testid="stop-button"],button[aria-label="Stop generating" i],button[aria-label="Stop streaming" i],button[aria-label="Stop response" i],button[aria-label="Dừng tạo" i],button[aria-label="Dừng phản hồi" i]';
  const scopedStop='form[data-chatgpt-composer] button[aria-label="Stop" i]';
  const generating=Array.from(document.querySelectorAll(generationSelector+','+scopedStop)).some(el=>visible(el)&&!el.closest(outside+',[role="dialog"],'+attachmentSelector));
@@ -67,6 +58,16 @@ PROBE = r"""() => {
       Array.from(parent.querySelectorAll('form')).some(el=>el!==form)) break;
    if(parent.matches('#composer-background,[data-testid="composer"],[data-testid="composer-container"],[data-type="unified-composer"],[class*="ComposerLayoutRoot-"]')) uploadRoot=parent;
  }
+ const previews=uploadRoot?Array.from(uploadRoot.querySelectorAll('img')).filter(img=>{
+   if(!visible(img)||img.closest(outside))return false;
+   const r=img.getBoundingClientRect(), src=img.currentSrc||img.getAttribute('src')||'';
+   const icon=!src.startsWith('data:')&&!src.startsWith('blob:')&&/avatar|emoji|icon/i.test(src);
+   return r.width>40&&r.height>40&&!icon&&!src.startsWith('data:image/svg');
+ }):[];
+ const attachments=previews.filter(img=>img.complete&&img.naturalWidth>0);
+ const uploadNodes=uploadRoot?Array.from(uploadRoot.querySelectorAll(attachmentSelector)):[];
+ const uploading=uploadNodes.some(el=>visible(el)&&(el.matches('[aria-busy="true"],[role="progressbar"]')||Array.from(el.querySelectorAll('[role="progressbar"],[aria-busy="true"]')).some(visible))) || !!(uploadRoot && Array.from(uploadRoot.querySelectorAll('[role="progressbar"]')).some(visible));
+ const uploadError=uploadNodes.some(el=>visible(el)&&Array.from(el.querySelectorAll('[role="alert"],[data-testid*="error"]')).some(visible));
  const controls=uploadRoot?Array.from(uploadRoot.querySelectorAll('[aria-controls]')):[];
  const eligible=files.filter(el=>editor && root && !el.matches(':disabled,[capture],[webkitdirectory],[directory]') && !el.closest('[inert],[aria-disabled="true"],'+outside) &&
    el.closest('[role="dialog"]')===editor.closest('[role="dialog"]') && (
@@ -78,7 +79,7 @@ PROBE = r"""() => {
  let reason=!root?'composer_missing':!editor?'editor_disabled':uploadError?'upload_error':uploading?'uploading':generating?'generating':'ready';
  return {editor_index:editor?editors.indexOf(editor):-1, root, editor, upload_root:uploadRoot, files:eligible,
    file_indices:eligible.map(el=>files.indexOf(el)),
-   state:{reason,editor_count:candidates.length,editable:!!editor,composer_found:!!root,attachment_count:attachments.length,uploading,upload_error:uploadError,generating,file_input_count:files.length,composer_file_input_count:eligible.length}};
+   state:{reason,editor_count:candidates.length,editable:!!editor,composer_found:!!root,attachment_count:attachments.length,preview_count:previews.length,uploading,upload_error:uploadError,generating,file_input_count:files.length,composer_file_input_count:eligible.length}};
 }""".replace('__EDITOR_SELECTOR__', json.dumps(EDITORS))
 
 
@@ -169,7 +170,25 @@ def _raise_upload_quota(page, menu=None):
         raise UploadQuotaError(evidence)
 
 
-def _try_upload_input(page, image, errors, menu=None):
+def _stop_attachment(message):
+    # Bypass automatic retries. A restored draft may survive a new browser session.
+    print(f"⚠ ChatGPT • {message}. Dừng lô trước khi gửi. Kiểm tra ảnh trong ô nhập.", flush=True)
+    raise WorkerStopRequested(message)
+
+
+def require_empty_composer(state):
+    if state["preview_count"] or state["uploading"] or state["upload_error"]:
+        _stop_attachment("Ô nhập đã có ảnh hoặc đang tải tệp, không đính kèm thêm")
+
+
+def require_single_attachment(page):
+    state = inspect(page)
+    if (state["preview_count"] != 1 or state["attachment_count"] != 1
+            or state["uploading"] or state["upload_error"]):
+        _stop_attachment(f"Cần đúng 1 ảnh đã tải xong, phát hiện {state['preview_count']} ảnh")
+
+
+def _try_upload_input(page, image, menu=None):
     # Keep the inspected elements themselves: a global nth(index) can change
     # ownership if another file input is inserted while the page hydrates.
     inputs = (page.evaluate_handle('(' + PROBE + ')().files') if menu is None else
@@ -183,12 +202,16 @@ def _try_upload_input(page, image, errors, menu=None):
             element = handle.as_element()
             if element is None:
                 continue
+            require_empty_composer(inspect(page))
             try:
                 element.set_input_files(str(image), timeout=2000)
                 print('✓ Upload qua input của composer hiện tại')
                 return True
-            except Exception as exc:
-                errors.add(type(exc).__name__)
+            except PlaywrightTimeoutError as exc:
+                # A timeout can arrive after the browser dispatched change.
+                # Let the worker wait for the preview instead of setting files twice.
+                print(f"⚠ Chưa xác nhận tải ảnh ({type(exc).__name__}), chỉ chờ ảnh hiện trong ô nhập.")
+                return True
         return False
     finally:
         for handle in handles:
@@ -287,6 +310,7 @@ def _click_upload(page, element, image, *, keyboard=False):
         return False  # The trigger may have opened an attachment menu instead.
     picker = chooser.value
     try:
+        require_empty_composer(inspect(page))
         picker.set_files(str(image), timeout=8000)
     finally:
         picker.element.dispose()
@@ -297,7 +321,6 @@ def _click_upload(page, element, image, *, keyboard=False):
 def upload(page, image, timeout=20):
     """Resolve related inputs or open the current composer's local file picker."""
     deadline = time.monotonic() + timeout
-    errors = set()
     trigger = before = None
     trigger_attempts = menu_attempts = 0
     last_action = 0
@@ -305,8 +328,10 @@ def upload(page, image, timeout=20):
         while time.monotonic() < deadline:
             check_stop_requested()
             _raise_upload_quota(page)
-            if inspect(page)['reason'] == 'ready':
-                if _try_upload_input(page, image, errors):
+            state = inspect(page)
+            if state['reason'] == 'ready':
+                require_empty_composer(state)
+                if _try_upload_input(page, image):
                     return
                 if trigger is None:
                     candidate = page.evaluate_handle(UPLOAD_TRIGGER)
@@ -326,7 +351,7 @@ def upload(page, image, timeout=20):
                 try:
                     if menu.as_element() is not None:
                         _raise_upload_quota(page, menu)
-                        if _try_upload_input(page, image, errors, menu=menu):
+                        if _try_upload_input(page, image, menu=menu):
                             return
                         if menu_attempts < 2 and (menu_attempts == 0 or time.monotonic() - last_action >= 0.2):
                             item = menu.evaluate_handle(UPLOAD_MENU_ITEM)
@@ -359,8 +384,7 @@ def upload(page, image, timeout=20):
                 finally:
                     menu.dispose()
             page.wait_for_timeout(200)
-        detail = ': ' + ', '.join(sorted(errors)) if errors else ''
-        raise RuntimeError('Không thấy input tải ảnh thuộc composer hiện tại hoặc không mở được nút đính kèm' + detail)
+        raise RuntimeError('Không thấy input tải ảnh thuộc composer hiện tại hoặc không mở được nút đính kèm')
     finally:
         if before is not None:
             before.dispose()

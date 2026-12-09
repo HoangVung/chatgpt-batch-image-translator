@@ -297,6 +297,10 @@ class ResponseDetectionTests(unittest.TestCase):
                         };
                     </script>
                 """)
+                from test_image_results import image_url
+                self.page.locator("form").evaluate("""(form, src) => {
+                    const img = new Image(); img.src = src; form.prepend(img); return img.decode();
+                }""", image_url())
                 clock = SimpleNamespace(now=100)
                 clock.time = lambda: clock.now
                 clock.monotonic = clock.time
