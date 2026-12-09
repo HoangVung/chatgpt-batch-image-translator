@@ -74,6 +74,61 @@ class GeminiWebTests(unittest.TestCase):
         with Image.open(self.dest) as im:
             self.assertEqual((im.format, im.size), ("PNG", (840, 480)))
 
+    def test_empty_login_tab_is_reused(self):
+        with patch.object(self.page, "goto") as navigate:
+            g.new_chat(self.page)
+            navigate.assert_not_called()
+        self.assertEqual(self.page.locator("#mode").inner_text(), "Neon")
+
+    def test_second_image_opens_fresh_chat_using_gemini_control(self):
+        second = self.root / "2_002.png"
+        second.write_bytes(image_bytes())
+        submit = g.submit
+        with patch.multiple(worker, SERVICE="gemini", DOWNLOAD_FOLDER=str(self.root),
+                            CFG=dict(after_translation_seconds=0, after_transcription_seconds=0)), \
+                patch.object(g, "submit", lambda *a, **kw: submit(*a, **dict(kw, stable=.05, timeout=5))), \
+                patch.object(worker, "write_progress") as progress, \
+                patch.object(self.page, "goto", wraps=self.page.goto) as navigate:
+            indices = {self.source: 1, second: 2}
+            worker.process_one(self.page, indices, self.source)
+            self.page.evaluate("""() => {
+                history.replaceState({}, '', '/app/previous-chat');
+                mode.hidden = true;
+                const newChat = document.createElement('button');
+                newChat.textContent = 'Cuộc trò chuyện mới';
+                newChat.onclick = () => {
+                    history.replaceState({}, '', '/app');
+                    document.querySelectorAll('user-query, model-response, input-area-v2 img')
+                        .forEach(node => node.remove());
+                    photo.value = '';
+                    sent.length = 0;
+                    mode.textContent = 'Hydrogen';
+                    mode.hidden = false;
+                };
+                document.body.append(newChat);
+            }""")
+            worker.process_one(self.page, indices, second)
+        navigate.assert_not_called()
+        self.assertEqual(self.page.locator("#mode").inner_text(), "Neon")
+        self.assertEqual(self.page.evaluate("sent"), [worker.PROMPT_CHEP_LAI, worker.PROMPT_DICH, g.IMAGE_PROMPT])
+        self.assertEqual([call.args[1] for call in progress.call_args_list], [self.source.name, second.name])
+        self.assertTrue((self.root / "00002_00002VN.png").is_file())
+
+    def test_transient_model_error_reopens_once_before_upload(self):
+        with patch.object(g, "select_model", side_effect=[g.Error("context lost"), None]) as model, \
+                patch.object(self.page, "goto", wraps=self.page.goto) as navigate:
+            g.new_chat(self.page)
+            navigate.assert_called_once()
+            self.assertEqual(model.call_count, 2)
+        self.assertEqual(self.page.evaluate("sent"), [])
+
+    def test_persistent_model_error_reports_stage_and_stops(self):
+        with patch.object(g, "select_model", side_effect=g.Error("menu timeout")) as model:
+            with self.assertRaisesRegex(g.Paused, "Chọn mô hình Neon.*menu timeout"):
+                g.new_chat(self.page)
+            self.assertEqual(model.call_count, 2)
+        self.assertEqual(self.page.evaluate("sent"), [])
+
     def test_quota_does_not_send(self):
         self.page.evaluate("""document.body.insertAdjacentHTML('beforeend','<div role=alert>Đã hết lượt tạo ảnh</div>')""")
         with self.assertRaisesRegex(g.Paused, "hết lượt"):

@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import Error
+from playwright.sync_api import Error, TimeoutError
 from worker_control import check_stop_requested, cooperative_sleep as sleep
 
 URL = "https://gemini.google.com/app"
@@ -50,7 +50,11 @@ def guard(page, stage):
 
 def select_model(page):
     menu = page.locator(MODEL_MENU)
-    menu.wait_for(state="visible", timeout=10000)
+    try:
+        menu.wait_for(state="visible", timeout=10000)
+    except TimeoutError as exc:
+        guard(page, "Chọn mô hình Neon")
+        raise Error("không thấy nút chọn mô hình trong chat trống sau 10 giây") from exc
     pattern = re.compile(r"\b" + re.escape(DEFAULT_MODEL) + r"\b", re.I)
     def selected():
         return pattern.search((menu.get_attribute("aria-label") or "") + " " + menu.inner_text())
@@ -75,26 +79,70 @@ def select_model(page):
     print("Gemini • mô hình Neon")
 
 
+def browser_error(exc):
+    detail = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+    return detail[:240]
+
+
+def empty_chat(page):
+    url = urlparse(page.url)
+    if url.hostname != "gemini.google.com" or not re.fullmatch(r"/(?:u/\d+/)?app/?", url.path):
+        return False
+    editor = page.locator(EDITOR)
+    return (editor.count() == 1 and not page.locator(f"{TURN}, {QUERY}, {BUSY}").count()
+            and not editor.inner_text(timeout=3000).strip() and not attachment_count(page))
+
+
+def new_chat_control(page):
+    name = re.compile(r"new chat|trò chuyện mới", re.I)
+    return page.get_by_role("link", name=name).or_(page.get_by_role("button", name=name)).filter(visible=True)
+
+
 def new_chat(page, timeout=60):
-    page.goto(URL, wait_until="domcontentloaded")
+    account = re.match(r"^/u/\d+/", urlparse(page.url).path)
+    target = f"https://gemini.google.com{account.group()}app" if account else URL
+    # Retry only before attaching a file or submitting any prompt.
+    for attempt in range(2):
+        check_stop_requested()
+        stage = "Mở chat"
+        try:
+            use_control = False
+            if attempt or not empty_chat(page):
+                if not attempt and urlparse(page.url).hostname == "gemini.google.com":
+                    control = new_chat_control(page)
+                    if control.count():
+                        guard(page, stage)
+                        control.first.click(timeout=3000)
+                        use_control = True
+                if not use_control:
+                    page.goto(target, wait_until="domcontentloaded", timeout=timeout * 1000)
+            wait_empty_chat(page, min(timeout, 10) if use_control else timeout, clicked=use_control)
+            stage = "Chọn mô hình Neon"
+            select_model(page)
+            guard(page, stage)
+            if not empty_chat(page):
+                raise Paused("Mở chat • cuộc trò chuyện đã thay đổi khi chọn Neon")
+            return
+        except Error as exc:
+            reason = f"{stage} • {browser_error(exc)}"
+            if attempt or page.is_closed():
+                raise Paused(reason) from exc
+            print(f"Gemini • {reason} • thử mở lại chat một lần")
+
+
+def wait_empty_chat(page, timeout, *, clicked=False):
     deadline = time.monotonic() + timeout
-    clicked = False
     while time.monotonic() < deadline:
         guard(page, "Mở chat")
-        editor = page.locator(EDITOR)
-        if editor.count() == 1:
-            if not page.locator(f"{TURN}, {QUERY}").count() and not editor.inner_text().strip():
-                if re.fullmatch(r"/(?:u/\d+/)?app/?", urlparse(page.url).path) and not attachment_count(page):
-                    select_model(page)
-                    return
-            if not clicked:
-                control = page.get_by_role("link", name=re.compile("new chat|trò chuyện mới|cuộc trò chuyện mới", re.I))
-                control = control.or_(page.locator('button[aria-label*="New chat" i], button[aria-label*="trò chuyện mới" i]'))
-                if control.count():
-                    control.first.click(timeout=3000)
-                    clicked = True
+        if empty_chat(page):
+            return
+        if not clicked and page.locator(EDITOR).count() == 1:
+            control = new_chat_control(page)
+            if control.count():
+                control.first.click(timeout=3000)
+                clicked = True
         sleep(.5)
-    raise Paused("Mở chat • chưa xác nhận được cuộc trò chuyện trống")
+    raise Error("chưa xác nhận được cuộc trò chuyện trống")
 
 
 def upload(page, source):
