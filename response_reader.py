@@ -8,7 +8,7 @@ def stop_on_unusual_activity(page):
     try:
         blocked = page.evaluate(r"""
             () => {
-                const warning = /(?:our systems have detected unusual activity|unusual activity (?:has been )?detected|(?:đã )?phát hiện hoạt động bất thường)/i;
+                const warning = /(?:our systems have detected unusual activity|unusual activity (?:has been )?detected|(?:đã )?phát hiện(?: thấy)? hoạt động bất thường)/i;
                 // The error can be plain text outside any assistant turn or alert.
                 const body = document.body;
                 if (!body || !warning.test(body.innerText.replace(/\s+/g, ' '))) return false;

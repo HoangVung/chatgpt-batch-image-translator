@@ -11,6 +11,7 @@ import png_attachments
 from io import BytesIO
 from pathlib import Path
 from datetime import datetime
+from urllib.parse import urlsplit
 from PIL import Image
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
 from progress_utils import FAILED_STATUSES, read_latest_progress
@@ -581,6 +582,12 @@ def is_cloudflare(page):
         prompt = get_prompt_locator(page)
         if prompt.count() > 0 and prompt.first.is_visible():
             return False
+        if any(frame.url.startswith("https://challenges.cloudflare.com/")
+               for frame in getattr(page, "frames", ())):
+            return True
+        if page.locator('#challenge-running, #challenge-form, #cf-challenge-running, '
+                        'script[src*="/cdn-cgi/challenge-platform/"][src*="/orchestrate/"]').count():
+            return True
         text = page.locator("body").inner_text(timeout=3000).lower()
         return (
             "verify you are human" in text
@@ -646,6 +653,10 @@ def wait_page_ready(page, timeout=120):
     return False
 
 
+class LoginNotReady(RuntimeError):
+    pass
+
+
 def login_if_needed(page, service=SERVICE):
     url = "https://gemini.google.com/app" if service == "gemini" else "https://chatgpt.com/"
     page.goto(url, wait_until="domcontentloaded")
@@ -668,7 +679,7 @@ def login_if_needed(page, service=SERVICE):
         page, service=service, timeout=90, wait_for_transition=True, return_page=True,
     )
     if not ready_page:
-        raise Exception(f"{service.upper()} chưa đăng nhập hoặc chưa sẵn sàng sau khi can thiệp.")
+        raise LoginNotReady(f"{service.upper()} chưa đăng nhập hoặc chưa sẵn sàng sau khi can thiệp.")
     print(f"✅ Đã vào được {service.upper()}.")
     return ready_page
 
@@ -721,6 +732,9 @@ def wait_signed_in_session(page, service="chatgpt", timeout=30,
                            wait_for_transition=False, return_page=False):
     """Check chat tabs in this context; let manual login finish transitioning."""
     start = time.monotonic()
+    reopened = False
+    pattern = (r"https://gemini\.google\.com(?:/|$)" if service == "gemini"
+               else r"https://(?:chatgpt\.com|chat\.openai\.com)(?:/|$)")
     reasons = []
     while time.monotonic() - start < timeout:
         check_stop_requested()
@@ -731,13 +745,21 @@ def wait_signed_in_session(page, service="chatgpt", timeout=30,
             except Exception:
                 pass
         blocked = False
+        has_chat_page = False
         reasons = []
         for candidate in candidates:
             try:
-                pattern = (r"https://gemini\.google\.com(?:/|$)" if service == "gemini"
-                           else r"https://(?:chatgpt\.com|chat\.openai\.com)(?:/|$)")
+                # URL and context.pages are cached. Pump Playwright events even
+                # while every tab is on an identity provider after stdin waits.
                 if not re.match(pattern, candidate.url, re.IGNORECASE):
-                    reasons.append("tab chưa quay về trang chat")
+                    candidate.wait_for_timeout(1)
+                if not re.match(pattern, candidate.url, re.IGNORECASE):
+                    host = urlsplit(candidate.url).hostname or "tab trống"
+                    if host == "challenges.cloudflare.com":
+                        blocked = True
+                        reasons.append("tab đang xác minh Cloudflare")
+                        continue
+                    reasons.append(f"tab chưa quay về trang chat ({host})")
                     continue
                 if is_cloudflare(candidate):
                     blocked = True
@@ -748,11 +770,30 @@ def wait_signed_in_session(page, service="chatgpt", timeout=30,
                     reasons.append("tab vẫn hiện nút đăng nhập")
                     continue
                 prompt = get_prompt_locator(candidate)
-                if time.monotonic() - start >= 4 and prompt.count() > 0 and prompt.first.is_visible():
+                visible = prompt.count() > 0 and prompt.first.is_visible()
+                if time.monotonic() - start >= 4 and visible:
                     return candidate if return_page else True
+                if (not visible and service == "chatgpt" and wait_for_transition
+                        and candidate.evaluate("""document.readyState === 'complete'
+                            && !document.body?.innerText.trim()
+                            && !document.querySelector('iframe,textarea,[contenteditable=true]')""")):
+                    reasons.append("trang ChatGPT trống")
+                    continue
+                has_chat_page = True
                 reasons.append("tab chưa có ô nhập chat hiển thị")
             except Exception:
                 reasons.append("tab đang chuyển trang hoặc đã đóng")
+        elapsed = time.monotonic() - start
+        if (service == "chatgpt" and wait_for_transition and return_page and not reopened
+                and not blocked and not has_chat_page and 10 <= elapsed < timeout - 5):
+            reopened = True
+            print("→ Mở lại ChatGPT trong tab mới cùng hồ sơ để kiểm tra phiên đăng nhập.")
+            try:
+                tab = page.context.new_page()
+                tab.goto("https://chatgpt.com/", wait_until="commit",
+                         timeout=min(15000, int((timeout - elapsed) * 1000)))
+            except PlaywrightError as exc:
+                print(f"⚠ Chưa mở được tab ChatGPT ({type(exc).__name__}).")
         # Saved/fallback profiles stay bounded; a manual Continue grants the
         # full timeout even while the original guest or challenge tab remains.
         if blocked and time.monotonic() - start >= 4 and not wait_for_transition:
@@ -837,6 +878,9 @@ def login_only():
             # Keep this browser visible: the user needs it to complete sign-in.
             login_if_needed(page)
             print(f"✅ Phiên {SERVICE.upper()} đã sẵn sàng.")
+        except LoginNotReady as exc:
+            print(f"⚠ {exc}")
+            return 1
         finally:
             if context is not None:
                 context.close()
@@ -852,13 +896,12 @@ def reset_chat(page, service=None):
     wait_if_cloudflare(page)
     if not wait_page_ready(page, 120):
         raise Exception(f"{service.upper()} chưa sẵn sàng.")
-    try:
-        page.locator("text=New chat").first.click(timeout=4000)
-    except Exception:
-        pass
-
+    # The sidebar can contain several saved conversations titled "New chat".
+    # The home URL already opens a blank composer.
     sleep(4)
     wait_if_cloudflare(page)
+    if page.locator('[data-message-author-role="user"]:visible, [data-turn="user"]:visible').count():
+        raise TranscriptionNotConfirmedError("Chat hiện tại đã có tin nhắn. Chưa tải ảnh lên.")
 
 
 def upload_image(page, img, service=None):
@@ -884,83 +927,42 @@ def wait_upload_attached(page, timeout=90):
         return gemini_web.wait_attached(page, timeout)
     print("→ Chờ nhận diện ảnh tải lên trong ô nhập")
     start = time.time()
-
+    reason = "chưa thấy ảnh xem trước"
     while time.time() - start < timeout:
         wait_if_cloudflare(page)
-
-        if SERVICE == "chatgpt":
+        try:
             evidence = composer.get_upload_quota_evidence(page)
             if evidence:
                 print("⚠ ChatGPT đã hết lượt tải tệp lên: " + evidence)
                 raise QuotaExhaustedError(evidence, quota_kind="upload")
+            state = composer.inspect(page)
+        except PlaywrightError:
+            if page.is_closed():
+                raise
+            reason = "trang đang tải lại"
+            sleep(1)
+            continue
 
-        try:
-            ok = page.evaluate("""
-                () => {
-                    const visible = (el) => {
-                        const box = el.getBoundingClientRect();
-                        const style = getComputedStyle(el);
-                        return box.width > 0 && box.height > 0 &&
-                            style.visibility !== 'hidden' && style.display !== 'none';
-                    };
-                    let prompt = null;
-                    for (const selector of [
-                        '#prompt-textarea', '.ql-editor[contenteditable="true"]',
-                        'rich-textarea div[contenteditable="true"]', 'div[contenteditable="true"]'
-                    ]) {
-                        prompt = Array.from(document.querySelectorAll(selector)).find(visible);
-                        if (prompt) break;
-                    }
-                    if (!prompt) return false;
-
-                    // Previews can be siblings several wrappers above the editor,
-                    // without a form or any composer-related class name. Walk the
-                    // local ancestors, but never search the conversation/sidebar.
-                    const outsideComposer = [
-                        'nav', 'aside', '[role="navigation"]',
-                        '[data-testid^="conversation-turn"]', '[data-content-search-turn-key]',
-                        '[data-message-author-role]', '[data-turn="user"]', '[data-turn="assistant"]',
-                        '[data-chatgpt-search-unit-key]', '[data-content-search-unit-key]',
-                        'user-query', 'model-response'
-                    ].join(',');
-                    if (prompt.closest(outsideComposer)) return false;
-                    const composerBoundary = 'form, .input-area-container, #composer-background, ' +
-                        '[data-testid="composer"], [data-type="unified-composer"]';
-
-                    for (let root = prompt.parentElement; root; root = root.parentElement) {
-                        if (root === document.body || root === document.documentElement ||
-                            root.matches('main, [role="main"]') ||
-                            root.matches(outsideComposer) || root.querySelector(outsideComposer)) break;
-
-                        const attached = Array.from(root.querySelectorAll('img')).some(img => {
-                            const src = img.currentSrc || img.getAttribute('src') || '';
-                            const box = img.getBoundingClientRect();
-                            const low = src.toLowerCase();
-                            // Encoded image bytes can contain "emoji" or "avatar"
-                            // by chance. Only use those hints for ordinary URLs.
-                            const iconUrl = !low.startsWith('data:') && !low.startsWith('blob:') &&
-                                (low.includes('avatar') || low.includes('emoji'));
-                            return visible(img) && box.width > 40 && box.height > 40 &&
-                                img.complete && img.naturalWidth > 0 &&
-                                !iconUrl &&
-                                !low.startsWith('data:image/svg');
-                        });
-                        if (attached) return true;
-                        if (root.matches(composerBoundary)) break;
-                    }
-                    return false;
-                }
-            """)
-            if ok:
-                print("✓ Đã nhận diện ảnh tải lên trong ô nhập")
-                sleep(2)
-                return True
-        except Exception:
-            pass
-
+        if state["preview_count"] > 1:
+            raise TranscriptionNotConfirmedError("Ô nhập có nhiều ảnh. Đã dừng trước khi gửi.")
+        if state["upload_error"]:
+            reason = "ChatGPT báo tải tệp thất bại"
+            break
+        if state["uploading"]:
+            reason = "ảnh vẫn đang tải lên"
+        elif state["attachment_count"] == 1:
+            print("✓ Đã nhận diện ảnh tải lên trong ô nhập")
+            sleep(2)
+            return True
+        elif state["preview_count"]:
+            reason = "ảnh xem trước chưa tải xong"
+        elif not state["composer_found"]:
+            reason = "không tìm thấy ô nhập"
+        else:
+            reason = "chưa thấy ảnh xem trước trong ô nhập"
         sleep(1)
 
-    raise Exception("Không xác nhận được ảnh đã attach vào composer sau khi upload.")
+    raise TranscriptionNotConfirmedError(f"Không xác nhận được ảnh đã tải lên vì {reason}.")
 
 
 def wait_prompt_ready(page, timeout=120):
@@ -2367,6 +2369,10 @@ def main():
                 # terminate a worker after the final image was written but
                 # before its result reached the desktop app.  The result and
                 # checkpoint are already fully determined at this point.
+                batch_loop_finished = True
+            except LoginNotReady as exc:
+                print(f"⚠ {exc}")
+                batch_result.update(stop_reason=str(exc), waiting_image=batch[0].name)
                 batch_loop_finished = True
             finally:
                 try:

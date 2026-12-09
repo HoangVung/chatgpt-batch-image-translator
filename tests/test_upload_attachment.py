@@ -173,6 +173,29 @@ class UploadAttachmentTests(unittest.TestCase):
                 click.assert_not_called()
                 self.assertEqual(self.page.evaluate("sends"), 0)
 
+    def test_preview_beside_inner_composer_uses_same_scope_as_send(self):
+        self.show(f"""<main><form data-chatgpt-composer>
+            <div class="composer-attachment-surface"><img width="40" height="40" src="{image_url()}"></div>
+            <div id="composer-background"><textarea name="prompt-textarea"></textarea></div>
+            </form></main>""")
+        self.assertTrue(self.wait_attached())
+        self.worker.composer.require_single_attachment(self.page)
+
+    def test_upload_skips_incompatible_picker_and_uses_only_one_input(self):
+        self.show("""<form><input type="file" accept=".pdf">
+            <input type="file" accept="image/*"><textarea name="prompt-textarea"></textarea></form>""")
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "121_121.jpg"
+            image.write_bytes(image_bytes(fmt="JPEG"))
+            self.worker.composer.upload(self.page, image)
+        self.assertEqual(self.page.locator("input").evaluate_all("els => els.map(e => e.files.length)"), [0, 1])
+
+    def test_upload_progress_never_confirms_a_pending_preview(self):
+        self.show(f"""<form><img src="{image_url()}"><div role="progressbar">50%</div>
+            <div id="prompt-textarea" contenteditable="true"></div></form>""")
+        with self.assertRaisesRegex(self.worker.TranscriptionNotConfirmedError, "vẫn đang tải"):
+            self.wait_attached()
+
     def test_file_input_upload_proceeds_to_sending_transcription_prompt(self):
         self.show("""
             <main><div class="flex flex-col gap-2">

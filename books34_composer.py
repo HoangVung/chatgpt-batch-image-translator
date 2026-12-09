@@ -3,6 +3,7 @@
 Diagnostics contain structural counts/flags only, never page text, URLs or HTML.
 """
 import json
+import mimetypes
 import time
 import uuid
 from pathlib import Path
@@ -62,7 +63,9 @@ PROBE = r"""() => {
    if(!visible(img)||img.closest(outside))return false;
    const r=img.getBoundingClientRect(), src=img.currentSrc||img.getAttribute('src')||'';
    const icon=!src.startsWith('data:')&&!src.startsWith('blob:')&&/avatar|emoji|icon/i.test(src);
-   return r.width>40&&r.height>40&&!icon&&!src.startsWith('data:image/svg');
+   const marked=img.closest('.composer-attachment-surface,[data-testid*="attachment-preview"]');
+   const largeEnough=(r.width>40&&r.height>40)||(marked&&r.width>=32&&r.height>=32);
+   return largeEnough&&!icon&&!src.startsWith('data:image/svg');
  }):[];
  const attachments=previews.filter(img=>img.complete&&img.naturalWidth>0);
  const uploadNodes=uploadRoot?Array.from(uploadRoot.querySelectorAll(attachmentSelector)):[];
@@ -76,6 +79,7 @@ PROBE = r"""() => {
      controls.some(control=>(control.getAttribute('aria-controls')||'').split(/\s+/).some(id=>{
        const target=document.getElementById(id); return target && (target===el || target.contains(el));
      })) || (el.id==='upload-files' && (!el.form || el.form===form))));
+ eligible.sort((a,b)=>Number(b.id==='upload-files')-Number(a.id==='upload-files'));
  let reason=!root?'composer_missing':!editor?'editor_disabled':uploadError?'upload_error':uploading?'uploading':generating?'generating':'ready';
  return {editor_index:editor?editors.indexOf(editor):-1, root, editor, upload_root:uploadRoot, files:eligible,
    file_indices:eligible.map(el=>files.indexOf(el)),
@@ -196,11 +200,17 @@ def _try_upload_input(page, image, menu=None):
                 !el.matches(':disabled,[capture],[webkitdirectory],[directory]') &&
                 !el.closest('[inert],[aria-disabled="true"],nav,aside,[data-message-author-role]'))"""))
     handles = []
+    suffix = Path(image).suffix.lower()
+    mime = mimetypes.guess_type(str(image))[0]
     try:
         handles = list(inputs.get_properties().values())
         for handle in handles:
             element = handle.as_element()
             if element is None:
+                continue
+            accept = element.get_attribute("accept") or ""
+            types = {value.strip().lower() for value in accept.split(",") if value.strip()}
+            if types and types.isdisjoint({suffix, mime, "image/*", "*/*", "*"}):
                 continue
             require_empty_composer(inspect(page))
             try:
