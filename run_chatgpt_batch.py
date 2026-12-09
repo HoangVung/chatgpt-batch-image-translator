@@ -1193,15 +1193,15 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     observe_safely(page, "translation_before_send" if text == PROMPT_DICH else "generation_before_send", prompt=text)
                 except Exception:
                     pass
+            transcription_before = None
             if SERVICE == "chatgpt":
                 stop_on_unusual_activity(page)
-            transcription_before = None
-            if SERVICE == "chatgpt" and text == PROMPT_CHEP_LAI:
-                transcription_before = (
-                    count_submitted_prompt(page, text),
-                    get_assistant_response_signature(page),
-                )
-                composer.require_single_attachment(page)
+                if text == PROMPT_CHEP_LAI:
+                    transcription_before = (
+                        count_submitted_prompt(page, text),
+                        get_assistant_response_signature(page),
+                    )
+                    composer.require_single_attachment(page)
             action_attempted = True
             try:
                 if click_send_button(page):

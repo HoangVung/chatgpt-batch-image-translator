@@ -12,7 +12,7 @@ class SingleSubmitTests(unittest.TestCase):
             click = Mock(side_effect=TimeoutError("ElementHandle.click"))
             with self.subTest(confirmed=confirmed), patch.object(
                 standard.composer, "require_single_attachment"
-            ), patch.multiple(
+            ) as check_attachment, patch.multiple(
                 standard, SERVICE="chatgpt", sleep=Mock(), wait_if_cloudflare=Mock(),
                 wait_prompt_ready=Mock(return_value=True), count_submitted_prompt=Mock(return_value=0),
                 safe_click_prompt=Mock(), clear_prompt_box=Mock(), fill_prompt_box=Mock(),
@@ -24,6 +24,7 @@ class SingleSubmitTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(RuntimeError, "tránh gửi trùng"):
                         standard.send_prompt(page, standard.PROMPT_CHEP_LAI)
+                check_attachment.assert_called_once_with(page)
                 click.assert_called_once_with(page)
 
     def test_response_timeout_stops_at_current_step(self):
