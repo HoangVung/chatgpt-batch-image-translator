@@ -2341,9 +2341,9 @@ class ChatGPTBatchApp:
             message = f"Job hoàn tất: {job['done']}/{job['total']} ảnh. Exit code: 0."
             self.status_var.set(message)
             self.log(f"\n=== {message} ===\n")
-        elif outcome == "waiting_quota":
+        elif outcome in ("waiting_quota", "gemini_paused"):
             message = f"Batch tạm dừng: {job.get('waiting_reason', '')}. Ảnh đang dở: {job.get('waiting_image', '')}."
-            self.status_var.set(self.t("account_waiting_status"))
+            self.status_var.set(message if outcome == "gemini_paused" else self.t("account_waiting_status"))
             self.log(f"\n=== {message} ===\n")
         elif outcome == "needs_retry":
             message = f"Job đã dừng: còn {job['failed']} ảnh cần chạy lại. Exit code: 2."

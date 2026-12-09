@@ -1,0 +1,260 @@
+"""Gemini Web operations for the shared batch worker."""
+import os
+import re
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import Error
+from worker_control import check_stop_requested, cooperative_sleep as sleep
+
+URL = "https://gemini.google.com/app"
+DEFAULT_MODEL = "Neon"
+MODEL_MENU = 'button[data-test-id="bard-mode-menu-button"]:visible'
+IMAGE_PROMPT = ("Hãy tạo một hình ảnh mới từ ảnh gốc đã tải lên. Thay chữ trong ảnh bằng bản dịch "
+                "tiếng Việt ở trên, giữ nguyên bố cục, màu sắc và hình minh họa. Trả về hình ảnh.")
+EDITOR = 'rich-textarea [contenteditable=true]:visible, .ql-editor[contenteditable=true]:visible'
+TURN = 'model-response:visible'
+QUERY = 'user-query:visible'
+BUSY = ('button[aria-label*="Stop response" i]:visible, button[aria-label*="Stop generating" i]:visible, '
+        'button[aria-label*="Dừng" i]:visible, button.stop:visible, model-response [aria-busy=true]:visible')
+DOWNLOAD = re.compile(r'download full[- ]size(?: image)?|tải (?:hình )?ảnh (?:có )?kích thước đầy đủ|tải xuống ở kích thước đầy đủ|tải ảnh gốc', re.I)
+LIMIT = re.compile(r"(?:reached|hit|exceeded|run out of).{0,65}(?:limit|quota|generations)|"
+                   r"(?:đạt|vượt|hết).{0,50}(?:giới hạn|hạn mức|lượt)|try again (?:tomorrow|after|in \d)|"
+                   r"thử lại (?:vào|sau \d)|too many requests", re.I)
+REFUSAL = re.compile(r"^(?:I (?:can't|cannot|can’t|am unable to)|I'm unable to|Tôi không thể|Mình không thể|"
+                     r"Yêu cầu của bạn nằm ngoài khả năng|Sorry, I can|Rất tiếc, (?:tôi|mình) không thể)", re.I)
+
+
+class Paused(RuntimeError):
+    """Keep the image pending and prevent automatic resubmission."""
+
+
+def guard(page, stage):
+    check_stop_requested()
+    url = urlparse(page.url)
+    if url.hostname != "gemini.google.com" or page.get_by_role(
+            "link", name=re.compile(r"^(sign in|đăng nhập)$", re.I)).or_(
+            page.get_by_role("button", name=re.compile(r"^(sign in|đăng nhập)$", re.I))).count():
+        raise Paused(f"{stage} • cần đăng nhập lại Google")
+    if not re.match(r"^/(?:u/\d+/)?app(?:/|$)", url.path):
+        raise Paused(f"{stage} • trang hiện tại không còn là cuộc trò chuyện Gemini")
+    alerts = " ".join(page.locator('[role=alert]:visible, [role=status]:visible, '
+                                   'mat-snack-bar-container:visible, [role=dialog]:visible').all_inner_texts())
+    if LIMIT.search(alerts):
+        raise Paused(f"{stage} • Gemini đã hết lượt")
+    if re.search(r"unusual (?:traffic|activity)|lưu lượng truy cập bất thường|verify you are human|xác minh bạn là người", alerts, re.I):
+        raise Paused(f"{stage} • Google yêu cầu xác minh")
+
+
+def select_model(page):
+    menu = page.locator(MODEL_MENU)
+    menu.wait_for(state="visible", timeout=10000)
+    pattern = re.compile(r"\b" + re.escape(DEFAULT_MODEL) + r"\b", re.I)
+    def selected():
+        return pattern.search((menu.get_attribute("aria-label") or "") + " " + menu.inner_text())
+    # Gemini may show a non-modal onboarding hint above the composer.
+    if page.locator(".cdk-overlay-pane:visible").filter(has_text=re.compile(
+            "Các Gem hiện ở|Gems are now|Gems have moved", re.I)).count():
+        page.keyboard.press("Escape")
+    if not selected():
+        menu.press("Enter", timeout=5000)
+        option = page.get_by_text(pattern).filter(visible=True)
+        try:
+            option.first.wait_for(state="visible", timeout=5000)
+            option.click(timeout=4000)
+        except Error as exc:
+            raise Paused("Chọn mô hình • không chọn được Neon") from exc
+        for _ in range(20):
+            if selected():
+                break
+            sleep(.25)
+        else:
+            raise Paused("Chọn mô hình • chưa xác nhận được Neon")
+    print("Gemini • mô hình Neon")
+
+
+def new_chat(page, timeout=60):
+    page.goto(URL, wait_until="domcontentloaded")
+    deadline = time.monotonic() + timeout
+    clicked = False
+    while time.monotonic() < deadline:
+        guard(page, "Mở chat")
+        editor = page.locator(EDITOR)
+        if editor.count() == 1:
+            if not page.locator(f"{TURN}, {QUERY}").count() and not editor.inner_text().strip():
+                if re.fullmatch(r"/(?:u/\d+/)?app/?", urlparse(page.url).path) and not attachment_count(page):
+                    select_model(page)
+                    return
+            if not clicked:
+                control = page.get_by_role("link", name=re.compile("new chat|trò chuyện mới|cuộc trò chuyện mới", re.I))
+                control = control.or_(page.locator('button[aria-label*="New chat" i], button[aria-label*="trò chuyện mới" i]'))
+                if control.count():
+                    control.first.click(timeout=3000)
+                    clicked = True
+        sleep(.5)
+    raise Paused("Mở chat • chưa xác nhận được cuộc trò chuyện trống")
+
+
+def upload(page, source):
+    guard(page, "Tải lên")
+    picker = page.locator('input[type=file][accept*="image" i], input[type=file]:not([accept])')
+    if picker.count() == 1:
+        picker.set_input_files(str(source), timeout=5000)
+        return
+    page.get_by_role("button", name=re.compile(
+        r"uploads|add files|upload files|nội dung tải lên|thêm tệp|thêm tệp và công cụ", re.I
+    )).first.click(timeout=5000)
+    more = page.get_by_role("button", name=re.compile("other upload options|lựa chọn tải lên khác", re.I))
+    if more.count():
+        more.first.click(timeout=3000)
+    item = page.get_by_text(re.compile(r"^(upload files?|tải tệp lên|tải tệp từ máy tính)$", re.I))
+    with page.expect_file_chooser(timeout=8000) as chooser:
+        item.first.click(timeout=5000)
+    chooser.value.set_files(str(source))
+
+
+def attachments(page):
+    return page.locator('input-area-v2 img:visible, .input-area-container img:visible, '
+                        'file-preview img:visible, .attachment-container img:visible, '
+                        'uploader-file-preview img:visible').filter(visible=True)
+
+
+def attachment_count(page):
+    return attachments(page).evaluate_all("""imgs => imgs.filter(i =>
+        !i.closest('user-query,model-response,aside,nav,button') &&
+        i.complete && i.naturalWidth && i.width >= 40 && i.height >= 40 &&
+        !/avatar|emoji|data:image\\/svg/i.test(i.src.slice(0,100))).length""")
+
+
+def wait_attached(page, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        guard(page, "Tải lên")
+        count = attachment_count(page)
+        if count > 1:
+            raise Paused("Tải lên • phát hiện nhiều ảnh đính kèm")
+        if count == 1 and not page.locator('input-area-v2 [role=progressbar]:visible, '
+                                           '.input-area-container [role=progressbar]:visible').count():
+            return True
+        sleep(.5)
+    raise Paused("Tải lên • chưa xác nhận được ảnh đính kèm")
+
+
+def candidates(turn):
+    return turn.locator("img:visible").evaluate_all("""imgs => imgs.filter(i =>
+        !i.closest('user-query,aside,nav,.preview-image-button') && i.complete &&
+        i.naturalWidth >= 80 && i.naturalHeight >= 80 && i.width >= 80 && i.height >= 80 &&
+        !/avatar|emoji|data:image\\/svg/i.test(i.src.slice(0,100))
+    ).map(i => i.currentSrc || i.src)""")
+
+
+def submit(page, prompt, stage, *, image=False, attached=False, timeout=900, stable=4):
+    """Submit once. Only a new user turn followed by its model turn can complete it."""
+    guard(page, stage)
+    users, turns = page.locator(QUERY), page.locator(TURN)
+    u, n = users.count(), turns.count()
+    if u != n or page.locator(BUSY).count():
+        raise Paused(f"{stage} • lượt trước chưa kết thúc")
+    old = set(page.locator('img').evaluate_all('imgs => imgs.map(i => i.currentSrc || i.src)')) if image else set()
+    editor = page.locator(EDITOR)
+    editor.fill(prompt, timeout=8000)
+    if editor.inner_text().strip() != prompt or (attached and attachment_count(page) != 1):
+        raise Paused(f"{stage} • chưa xác nhận được nội dung gửi")
+    send = page.locator('button.send-button:visible, button[aria-label="Send message" i]:visible, '
+                        'button[aria-label="Gửi tin nhắn" i]:visible, button[aria-label="Gửi" i]:visible, '
+                        'button[aria-label="Send" i]:visible, button[aria-label="Gửi câu lệnh" i]:visible')
+    ready = time.monotonic() + 15
+    while time.monotonic() < ready:
+        guard(page, stage)
+        if send.count() == 1 and send.is_enabled() and send.get_attribute("aria-disabled") != "true":
+            break
+        sleep(.25)
+    else:
+        raise Paused(f"{stage} • nút gửi chưa sẵn sàng")
+    try:
+        send.press("Enter", timeout=5000)
+    except Error as exc:
+        print(f"Gemini • chưa xác nhận được nút gửi ({type(exc).__name__})")
+        # A timeout may happen after dispatch. Observe, never submit twice.
+    start = time.monotonic()
+    last, since = None, start
+    while time.monotonic() - start < timeout:
+        guard(page, stage)
+        now = time.monotonic()
+        if users.count() > u + 1 or turns.count() > n + 1:
+            raise Paused(f"{stage} • có lượt ngoài dự kiến")
+        if users.count() != u + 1 or prompt not in users.last.inner_text():
+            if now - start > 45:
+                break
+        elif turns.count() == n + 1:
+            turn = turns.last
+            # Thinking summaries can precede an empty answer for several seconds.
+            text = re.split(r"(?im)^\s*(?:Gemini đã nói|Gemini said)\s*$",
+                            turn.inner_text(), maxsplit=1)[-1].strip()
+            if LIMIT.search(text[:350]):
+                raise Paused(f"{stage} • Gemini đã hết lượt")
+            busy = bool(page.locator(BUSY).count())
+            urls = list(dict.fromkeys(src for src in candidates(turn) if src not in old)) if image else []
+            state = (text, urls)
+            if busy or state != last:
+                last, since = state, now
+            elif now - since >= stable:
+                if len(urls) > 1:
+                    raise Paused(f"{stage} • có nhiều ảnh kết quả")
+                if urls:
+                    return urls[0]
+                if image and re.search(
+                        r"(?:tôi|mình) chỉ có thể tạo (?:ra )?văn bản|I can only (?:generate|produce) text", text, re.I):
+                    raise Paused(f"{stage} • Gemini chỉ trả văn bản")
+                if REFUSAL.search(text):
+                    raise Paused(f"{stage} • Gemini từ chối yêu cầu")
+                if text and not image:
+                    return text
+        sleep(.5)
+    raise Paused(f"{stage} • chưa xác nhận được kết quả, đã dừng để tránh gửi trùng")
+
+
+def download(page, destination, src, normalize, validate):
+    """Prefer the full-size action on the exact result, then its own viewer."""
+    path = Path(destination)
+    for attempt in range(3):
+        guard(page, "Tải ảnh")
+        turn = page.locator(TURN).last
+        if candidates(turn) != [src]:
+            raise Paused("Tải ảnh • không còn xác định được đúng ảnh")
+        imgs = turn.locator("img:visible")
+        index = imgs.evaluate_all("(imgs, src) => imgs.findIndex(i => (i.currentSrc || i.src) === src)", src)
+        if index < 0:
+            raise Paused("Tải ảnh • ảnh đã thay đổi")
+        target = imgs.nth(index)
+        viewer = False
+        try:
+            target.hover(timeout=4000)
+            button = turn.get_by_role("button", name=DOWNLOAD)
+            if not button.count() or attempt == 1:
+                target.click(timeout=4000)
+                viewer = True
+                button = page.locator('[role=dialog]:visible, .cdk-overlay-pane:visible, '
+                                      'image-viewer:visible').get_by_role("button", name=DOWNLOAD)
+            with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+                raw, png = Path(folder) / "raw", Path(folder) / "verified.png"
+                with page.expect_download(timeout=30000) as event:
+                    button.click(timeout=5000)
+                event.value.save_as(str(raw))
+                png.write_bytes(normalize(raw.read_bytes()))
+                if not validate(png):
+                    raise ValueError("PNG không hợp lệ")
+                check_stop_requested()
+                os.replace(png, path)
+                return True
+        except (Error, OSError, ValueError) as exc:
+            print(f"Gemini • tải bản đầy đủ lần {attempt + 1} thất bại ({type(exc).__name__})")
+        finally:
+            if viewer and not page.is_closed():
+                try:
+                    page.keyboard.press("Escape")
+                except Error:
+                    pass
+    raise Paused("Tải ảnh • chưa tải được bản đầy đủ, giữ nguyên tệp cũ")

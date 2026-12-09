@@ -17,6 +17,7 @@ from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, g
 from browser_profiles import prepare_profile_dir
 from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
 import books34_composer as composer
+import gemini_web
 from batch_delays import pause_between_steps
 from worker_control import (
     WorkerStopRequested, check_stop_requested, cooperative_sleep, wait_for_continue,
@@ -409,7 +410,7 @@ def write_job_checkpoint(
         "prompt_version": {
             "copy": PROMPT_CHEP_LAI,
             "translate": PROMPT_DICH,
-            "generate": PROMPT_TAO_ANH,
+            "generate": gemini_web.IMAGE_PROMPT if SERVICE == "gemini" else PROMPT_TAO_ANH,
         },
         "active_account": dict(active_account or {}),
         "stage": stage,
@@ -512,6 +513,10 @@ def finish_batch_result(result, images):
         result["job"]["state"] = "stopped"
         result["job"]["stop_reason"] = result["stop_reason"]
         code = 1
+    elif result.get("gemini_paused"):
+        result["job"].update(state="gemini_paused", waiting_reason=result["waiting_reason"],
+                             waiting_image=result["waiting_image"])
+        code = 5
     elif result.get("waiting_quota"):
         result["job"]["state"] = "waiting_quota"
         result["job"]["waiting_reason"] = result.get("waiting_reason", "")
@@ -826,21 +831,17 @@ def login_only():
     return 0
 
 
-def reset_chat(page, service=SERVICE):
+def reset_chat(page, service=None):
+    service = service or SERVICE
+    if service == "gemini":
+        return gemini_web.new_chat(page)
     print("→ Reset New chat")
-
-    url = "https://gemini.google.com/app" if service == "gemini" else "https://chatgpt.com/"
-    page.goto(url, wait_until="domcontentloaded")
+    page.goto("https://chatgpt.com/", wait_until="domcontentloaded")
     wait_if_cloudflare(page)
-
     if not wait_page_ready(page, 120):
         raise Exception(f"{service.upper()} chưa sẵn sàng.")
-
     try:
-        if service == "gemini":
-            page.locator('button[aria-label*="New chat" i], button[aria-label*="Trò chuyện mới" i], a[aria-label*="New chat" i], a[aria-label*="Trò chuyện mới" i]').first.click(timeout=4000)
-        else:
-            page.locator("text=New chat").first.click(timeout=4000)
+        page.locator("text=New chat").first.click(timeout=4000)
     except Exception:
         pass
 
@@ -848,81 +849,10 @@ def reset_chat(page, service=SERVICE):
     wait_if_cloudflare(page)
 
 
-def upload_image(page, img, service=SERVICE):
+def upload_image(page, img, service=None):
+    service = service or SERVICE
     if service == "gemini":
-        try:
-            input_el = page.locator('input[type="file"]').first
-            if input_el.count() > 0:
-                input_el.set_input_files(str(img), timeout=5000)
-                print("✓ Upload bằng input[type=file] trực tiếp")
-                sleep(6)
-                return
-        except Exception:
-            pass
-
-        plus_selectors = [
-            'button[aria-label*="Nội dung tải lên" i]',
-            'button[aria-label*="Uploads" i]',
-            'button[aria-label*="Add files" i]',
-            'button[aria-label*="Thêm" i]',
-            'button:has(svg)'
-        ]
-
-        plus_clicked = False
-        for sel in plus_selectors:
-            try:
-                btn = page.locator(sel).first
-                if btn.count() > 0 and btn.is_visible():
-                    btn.click(timeout=3000, force=True)
-                    plus_clicked = True
-                    sleep(2)
-                    break
-            except Exception:
-                continue
-
-        if not plus_clicked:
-            raise Exception("Không tìm thấy nút Plus (+) để mở menu tải lên của Gemini")
-
-        sub_selectors = [
-            'button:has-text("Lựa chọn tải lên khác")',
-            'button:has-text("Other upload options")',
-            'button[aria-label*="tải lên khác" i]',
-            'button[aria-label*="upload options" i]'
-        ]
-        for sel in sub_selectors:
-            try:
-                btn = page.locator(sel).first
-                if btn.count() > 0 and btn.is_visible():
-                    btn.click(timeout=3000, force=True)
-                    sleep(2)
-                    break
-            except Exception:
-                continue
-
-        upload_btn_selectors = [
-            'button[aria-label*="Tải tệp lên" i]',
-            'button:has-text("Tải tệp lên")',
-            'button[aria-label*="Upload file" i]',
-            'button:has-text("Upload file")',
-            'button:has-text("Upload files")',
-            'button[aria-label*="Attach file" i]'
-        ]
-
-        for sel in upload_btn_selectors:
-            try:
-                btn = page.locator(sel).first
-                if btn.count() > 0 and btn.is_visible():
-                    with page.expect_file_chooser(timeout=8000) as fc_info:
-                        btn.click(timeout=3000, force=True)
-                    file_chooser = fc_info.value
-                    file_chooser.set_files(str(img))
-                    print(f"✓ Upload thành công qua {sel}")
-                    sleep(6)
-                    return
-            except Exception:
-                continue
-
-        raise Exception("Không tìm thấy nút 'Tải tệp lên' để gửi ảnh lên Gemini")
+        return gemini_web.upload(page, img)
     else:
         wait_if_cloudflare(page)
         try:
@@ -938,6 +868,8 @@ def wait_upload_attached(page, timeout=90):
     Chờ ảnh đã bám vào khung chat trước khi gửi prompt.
     Tránh tình huống upload chưa xong đã gõ/gửi prompt.
     """
+    if SERVICE == "gemini":
+        return gemini_web.wait_attached(page, timeout)
     print("→ Chờ nhận diện ảnh tải lên trong ô nhập")
     start = time.time()
 
@@ -1269,6 +1201,7 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
                     count_submitted_prompt(page, text),
                     get_assistant_response_signature(page),
                 )
+                composer.require_single_attachment(page)
             action_attempted = True
             try:
                 if click_send_button(page):
@@ -1665,6 +1598,13 @@ def find_image_locator(page, expected_src):
 
 
 def run_dich_step(page):
+    if SERVICE == "gemini":
+        print("Gemini • Chép lại nguyên văn")
+        gemini_web.submit(page, PROMPT_CHEP_LAI, "Chép", attached=True)
+        pause_between_steps(CFG, "after_transcription_seconds", sleep)
+        print("Gemini • Dịch")
+        gemini_web.submit(page, PROMPT_DICH, "Dịch")
+        return True
     print("→ Chép lại nguyên văn")
 
     before_response = get_assistant_response_signature(page)
@@ -1800,6 +1740,9 @@ def wait_image_generation_finished_or_image_ready(
 
 
 def try_create_image(page, old_imgs):
+    if SERVICE == "gemini":
+        print("Gemini • Tạo ảnh với bản dịch")
+        return gemini_web.submit(page, gemini_web.IMAGE_PROMPT, "Tạo ảnh", image=True, timeout=IMAGE_WAIT_TIMEOUT)
     merged_old_imgs = None
     before_response = None
     for attempt in range(1, MAX_RETRY_IMAGE + 1):
@@ -1882,168 +1825,8 @@ def try_create_image(page, old_imgs):
     return None
 
 
-def find_gemini_viewer_download_button(page):
-    overlay = page.locator(".cdk-overlay-container, [role='dialog']").last
-    overlay.wait_for(state="visible", timeout=10000)
-    print("✓ Viewer Gemini đã mở")
-    print("→ Tìm nút download trong overlay viewer")
-
-    # 1. Try direct selectors
-    selectors = [
-        'button[aria-label*="Tải ảnh có kích thước đầy đủ xuống" i]',
-        'button[aria-label*="Tải xuống" i]',
-        'button[aria-label*="Download" i]',
-        'button[title*="Tải ảnh có kích thước đầy đủ xuống" i]',
-        'button[title*="Download" i]',
-    ]
-
-    print("→ Thử selector aria-label/title download")
-    for sel in selectors:
-        btn = overlay.locator(sel)
-        if btn.count() > 0:
-            for idx in range(btn.count()):
-                candidate = btn.nth(idx)
-                if candidate.is_visible() and candidate.is_enabled():
-                    return candidate
-
-    # 2. Try tooltip verification by hovering
-    print("→ Thử tooltip “Tải ảnh có kích thước đầy đủ xuống”")
-    buttons = overlay.locator('button')
-    btn_count = buttons.count()
-    for idx in range(btn_count):
-        btn = buttons.nth(idx)
-        if btn.is_visible() and btn.is_enabled():
-            try:
-                btn.hover()
-                sleep(0.5)
-                tooltip_loc = page.locator('.mat-tooltip, .tooltip, [role="tooltip"], .cdk-overlay-container')
-                tooltip_text = ""
-                for t_idx in range(tooltip_loc.count()):
-                    t_el = tooltip_loc.nth(t_idx)
-                    if t_el.is_visible():
-                        tooltip_text += (t_el.inner_text() or "") + " "
-                
-                low_text = tooltip_text.lower()
-                if any(w in low_text for w in ["tải ảnh có kích thước đầy đủ xuống", "tải xuống", "download full-size", "download"]):
-                    if not any(w in low_text for w in ["chia sẻ", "share", "sao chép", "copy", "đóng", "close"]):
-                        return btn
-            except Exception:
-                pass
-
-    # 3. Fallback by position (excluding other buttons)
-    print("→ Thử fallback theo vị trí toolbar")
-    candidates = []
-    for idx in range(btn_count):
-        btn = buttons.nth(idx)
-        if btn.is_visible() and btn.is_enabled():
-            lbl = (btn.get_attribute("aria-label") or "").lower()
-            title = (btn.get_attribute("title") or "").lower()
-            
-            exclude_keywords = [
-                "share", "chia sẻ",
-                "copy", "sao chép",
-                "undo", "hoàn tác",
-                "redo", "làm lại",
-                "save", "lưu",
-                "close", "đóng", "x"
-            ]
-            
-            is_excluded = False
-            for kw in exclude_keywords:
-                if kw in lbl or kw in title:
-                    is_excluded = True
-                    break
-                    
-            if not is_excluded:
-                candidates.append(btn)
-
-    if candidates:
-        return candidates[-1]
-
-    return None
-
-
-def download_gemini_fullsize_image(page, output_path, expected_image_src):
-    print("→ Tải ảnh full-size từ Gemini")
-    
-    for attempt in range(1, 4):
-        print(f"→ Thử tải ảnh full-size lần {attempt}")
-        try:
-            viewer_open = False
-            try:
-                overlay = page.locator(".cdk-overlay-container, [role='dialog']").last
-                if overlay.count() > 0 and overlay.is_visible():
-                    viewer_open = True
-            except Exception:
-                pass
-
-            if not viewer_open:
-                print("→ Mở đúng ảnh kết quả để tải")
-                image = find_image_locator(page, expected_image_src)
-                if image:
-                    image.scroll_into_view_if_needed()
-                    image.hover()
-                    sleep(1)
-                    image.click(force=True)
-                    sleep(2)
-                else:
-                    raise Exception("Không tìm thấy đúng ảnh kết quả cần tải trên trang")
-
-            btn = find_gemini_viewer_download_button(page)
-            
-            if btn:
-                print("→ Bấm nút download full-size trong toolbar")
-                with page.expect_download(timeout=60000) as download_info:
-                    btn.click(force=True)
-                
-                download = download_info.value
-                download.save_as(output_path)
-                
-                sleep(1.5)
-                try:
-                    toast_visible = page.locator('text="Đang tải hình ảnh có kích thước đầy đủ xuống", text="Downloading full-size image", text*="kích thước đầy đủ", text*="full-size image"').count() > 0
-                    if toast_visible:
-                        print("✓ Gemini xác nhận đang tải ảnh full-size")
-                except Exception:
-                    pass
-                    
-                if os.path.exists(output_path) and os.path.getsize(output_path) > 10000:
-                    print(f"✓ Đã lưu ảnh full-size: {output_path}")
-                    try:
-                        page.keyboard.press("Escape")
-                        sleep(1)
-                    except Exception:
-                        pass
-                    return True
-            else:
-                print(f"⚠ Viewer đã mở nhưng chưa tìm thấy nút download trong overlay lần {attempt}")
-                sleep(2)
-        except Exception as e:
-            print(f"⚠ Lỗi ở lần thử {attempt}: {e}")
-            try:
-                page.keyboard.press("Escape")
-            except Exception:
-                pass
-            sleep(2)
-            
-    print("⚠ Không tải được ảnh full-size, fallback screenshot preview chất lượng thấp")
-    try:
-        image = find_image_locator(page, expected_image_src)
-        if image:
-            image.scroll_into_view_if_needed()
-            image.wait_for(state="visible", timeout=15000)
-            image.screenshot(path=output_path)
-            if os.path.exists(output_path) and os.path.getsize(output_path) > 10000:
-                print(f"✓ Đã lưu ảnh: {output_path}")
-                return True
-    except Exception as e:
-        print(f"  ↳ Fallback screenshot thất bại: {e}")
-        
-    raise Exception("Không tải được ảnh sau tất cả các phương thức kể cả fallback screenshot")
-
-
 def download_gemini_image(page, path, expected_image_src):
-    return download_gemini_fullsize_image(page, path, expected_image_src)
+    return gemini_web.download(page, path, expected_image_src, normalize_image_bytes, is_valid_image_file)
 
 
 def is_valid_image_file(path):
@@ -2184,7 +1967,7 @@ def process_one(page, image_indices, img):
 
     pause_between_steps(CFG, "after_translation_seconds", sleep)
 
-    old_imgs = get_all_image_srcs(page)
+    old_imgs = [] if SERVICE == "gemini" else get_all_image_srcs(page)
 
     img_url = try_create_image(page, old_imgs)
 
@@ -2260,7 +2043,7 @@ def main():
     accounts = get_chatgpt_accounts() if SERVICE == "chatgpt" else []
     current_account = accounts[0] if accounts else {
         "id": "current",
-        "name": "ChatGPT",
+        "name": "Google Gemini" if SERVICE == "gemini" else "ChatGPT",
         "profile_dir": PROFILE_DIR,
     }
     job_id = f"{datetime.now().strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
@@ -2463,6 +2246,12 @@ def main():
                             continue
 
                         except Exception as e:
+                            if SERVICE == "gemini" and isinstance(e, (gemini_web.Paused, PlaywrightError)):
+                                reason = str(e) if isinstance(e, gemini_web.Paused) else "Trình duyệt chưa sẵn sàng"
+                                print(f"Gemini • {img.name} • {reason}")
+                                batch_result.update(gemini_paused=True, waiting_image=img.name,
+                                                    waiting_reason=f"Gemini • {reason}")
+                                break
                             stop_stage = None
                             if ((isinstance(e, PlaywrightError) and
                                  "Target page, context or browser has been closed" in str(e))
@@ -2505,6 +2294,8 @@ def main():
                             )
                             break
 
+                    if batch_result.get("gemini_paused"):
+                        break
                     if waiting_for_account:
                         write_job_checkpoint(
                             job_id=job_id,

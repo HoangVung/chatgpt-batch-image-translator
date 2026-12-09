@@ -63,6 +63,8 @@ class WorkerLayoutMixin:
             "wait_upload_attached": self._record("attached"),
             "run_dich_step": self._record("translate", True),
             "sleep": self._record("sleep"),
+            "CFG": {"after_translation_seconds": 1},
+            "pause_between_steps": lambda cfg, key, sleep: sleep(cfg[key]),
             "get_all_image_srcs": self._record("images", ["old-image"]),
             "try_create_image": self._record("create", "generated-image"),
             "download_image": self._download,

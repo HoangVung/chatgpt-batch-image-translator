@@ -482,6 +482,10 @@ class DesktopController:
             self.cancel_auto_next()
             self._emit("process_outcome", outcome="complete", exit_code=exit_code, job=job)
             return
+        if exit_code == 5 and job.get("state") == "gemini_paused":
+            self.cancel_auto_next()
+            self._emit("process_outcome", outcome="gemini_paused", exit_code=exit_code, job=job)
+            return
         if exit_code == 4 and job.get("state") == "waiting_quota":
             self.cancel_auto_next()
             self._emit("process_outcome", outcome="waiting_quota", exit_code=exit_code, job=job)

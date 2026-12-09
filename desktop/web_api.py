@@ -322,7 +322,7 @@ class WebApi:
             self._set_status("login_ready" if exit_code == 0 else "process_done")
         elif outcome == "complete":
             self._set_status("complete_outcome", done=job.get("done", 0), total=job.get("total", 0))
-        elif outcome == "waiting_quota":
+        elif outcome in ("waiting_quota", "gemini_paused"):
             self._set_status(
                 "waiting_quota_outcome",
                 reason=job.get("waiting_reason", ""),
@@ -541,7 +541,7 @@ class WebApi:
 
     def start_batch(self, mode: Any) -> dict[str, Any]:
         try:
-            if mode not in VALID_MODES:
+            if mode not in VALID_MODES and not (mode == "login" and self.settings.get("service") == "gemini"):
                 raise ValueError("mode must be main, retry, or force")
             self._start(mode)
             self._dispatch_once()
@@ -565,8 +565,6 @@ class WebApi:
                 raise ValueError("batch_size must be a positive integer") from exc
         if mode == "main" and self.settings.get("auto_next_enabled"):
             DesktopController.parse_auto_next_delay(str(self.settings.get("auto_next_delay_minutes", "")))
-        if mode == "login" and self.settings.get("service") != "chatgpt":
-            raise ValueError("login is available only for ChatGPT accounts")
         script_name = ("run_chatgpt_batch_books34.py" if self.session_id in {"book-3", "book-4"}
                        and self.settings.get("service") == "chatgpt" else "run_chatgpt_batch.py")
         script = self.app_dir / script_name

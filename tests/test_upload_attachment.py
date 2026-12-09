@@ -10,12 +10,13 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import ElementHandle, TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from test_image_results import image_bytes, image_url
+from worker_control import WorkerStopRequested
 
 
 class UploadAttachmentTests(unittest.TestCase):
@@ -122,6 +123,55 @@ class UploadAttachmentTests(unittest.TestCase):
                 self.show(f'<form><img src="{src}"><div id="prompt-textarea" contenteditable="true"></div></form>')
                 self.assertEqual(self.page.evaluate('document.images[0].naturalWidth'), 320)
                 self.assertTrue(self.wait_attached())
+
+    def test_existing_draft_does_not_get_a_second_file(self):
+        self.show(f"""<form><div id="composer-background">
+            <div id="prompt-textarea" contenteditable="true" style="height:40px"></div>
+            <input type="file"></div><img src="{image_url()}"></form>""")
+        with self.assertRaises(WorkerStopRequested):
+            self.worker.composer.upload(self.page, "never-selected.png")
+        self.assertEqual(self.page.locator('input').evaluate("el=>el.files.length"), 0)
+
+    def test_input_timeout_after_dispatch_does_not_upload_again(self):
+        self.show("""<form><div id="prompt-textarea" contenteditable="true" style="height:40px"></div>
+            <input type="file"><input type="file"></form>
+            <script>window.changes=0;document.onchange=e=>{
+              changes++; const img=new Image();img.src=URL.createObjectURL(e.target.files[0]);
+              document.querySelector("form").append(img);
+            }</script>""")
+        original = ElementHandle.set_input_files
+        def timeout_after_change(element, *args, **kwargs):
+            original(element, *args, **kwargs)
+            raise PlaywrightTimeoutError("after change")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / '1_001.png'
+            path.write_bytes(image_bytes())
+            with patch.object(ElementHandle, "set_input_files", timeout_after_change):
+                self.worker.composer.upload(self.page, path, timeout=2)
+            self.page.wait_for_function("document.images[0]?.naturalWidth > 0")
+            self.worker.composer.require_single_attachment(self.page)
+            self.assertEqual(self.page.evaluate("changes"), 1)
+
+    def test_duplicate_appearing_after_upload_blocks_both_workers_before_send(self):
+        import run_chatgpt_batch_books34 as books
+        for worker in (self.worker, books):
+            with self.subTest(worker=worker.__name__):
+                self.show(f"""<main><aside><img src="{image_url()}"></aside>
+                    <form><img src="{image_url()}">
+                    <div id="prompt-textarea" contenteditable="true" style="height:40px"></div>
+                    <button data-testid="send-button">Send</button></form>
+                    <script>window.sends=0;document.querySelector('form').onsubmit=e=>{{
+                      e.preventDefault();sends++;
+                    }}</script></main>""")
+                worker.composer.require_single_attachment(self.page)
+                self.page.locator("form img").evaluate("""img=>{
+                    const copy=img.cloneNode();img.after(copy);return copy.decode()
+                }""")
+                with patch.object(worker, "sleep"), patch.object(worker, "wait_if_cloudflare"), \
+                        patch.object(worker, "click_send_button") as click, self.assertRaises(WorkerStopRequested):
+                    worker.send_prompt(self.page, worker.PROMPT_CHEP_LAI)
+                click.assert_not_called()
+                self.assertEqual(self.page.evaluate("sends"), 0)
 
     def test_file_input_upload_proceeds_to_sending_transcription_prompt(self):
         self.show("""

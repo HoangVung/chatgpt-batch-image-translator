@@ -245,7 +245,10 @@ function updatePathPresentation() {
 }
 
 function renderLayoutOptions() {
-  $("#layout-settings").classList.toggle("hidden", $("#service").value !== "chatgpt");
+  const gemini = $("#service").value === "gemini";
+  $("#gemini-login").classList.toggle("hidden", !gemini);
+  $("#fallback").closest("label").classList.toggle("hidden", gemini);
+  $("#layout-settings").classList.toggle("hidden", gemini);
   $("#layout-profile-options").classList.toggle("hidden", !$("#layout-consistency").checked);
 }
 

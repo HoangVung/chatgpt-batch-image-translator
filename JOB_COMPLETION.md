@@ -8,6 +8,7 @@ Mỗi lần chạy đối chiếu từng ảnh nguồn với ảnh kết quả h
 - Exit code 2: batch có ảnh lỗi hoặc hết ảnh chờ nhưng còn ảnh lỗi cần chạy lại.
 - Exit code 3: batch chính không làm giảm số ảnh chờ; dừng để tránh lặp lại vô hạn.
 - Exit code 4: batch có thể tiếp tục nhưng đang chờ tài khoản ChatGPT khả dụng (`job.state=waiting_quota`); ảnh đang dở không bị ghi là lỗi và giao diện không tự chạy batch kế tiếp.
+- Exit code 5 dành cho `job.state=gemini_paused`. Gemini cần người dùng kiểm tra `waiting_reason` và `waiting_image`. Ảnh dở giữ trạng thái trước đó trong CSV. Ứng dụng không tự chạy lại hoặc chuyển sang tài khoản ChatGPT. Khi chạy lại, worker mở cuộc trò chuyện mới.
 - Exit code 1: ngoại lệ không xử lý được, chẳng hạn không đọc được thư mục hoặc không khởi động được trình duyệt.
 
 Khi bật “Tự chạy batch tiếp theo”, giao diện tự hẹn chạy lại ảnh lỗi sau thời gian chờ đã cấu hình, rồi quay về batch chính khi hết lỗi. Áp dụng cả khi người dùng bắt đầu bằng “Chạy lại ảnh lỗi”. Ảnh đã có kết quả hợp lệ không bị dịch lại. Không cần bấm chạy mới sau khi khôi phục ảnh lỗi.

@@ -129,14 +129,14 @@ class EvidenceTests(unittest.TestCase):
         for filename in ('run_chatgpt_batch.py','run_chatgpt_batch_books34.py'):
             tree=ast.parse((ROOT/filename).read_text(encoding='utf8'));fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='run_dich_step')
             calls=[];page=Page([baseline(),translated(),translated()]);s=begin_safely(page,self.s,self.root/filename)
-            ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={'BATCH_TRANSLATION_EVIDENCE_DIR':str(self.root)}),MAX_RETRY_DICH=1,
+            ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={'BATCH_TRANSLATION_EVIDENCE_DIR':str(self.root)}),CFG={},pause_between_steps=lambda *a:None,
                     PROMPT_CHEP_LAI='chép lại nguyên văn',PROMPT_DICH=PROMPT,get_assistant_response_signature=lambda _: {},
                     send_prompt=lambda p,t:calls.append(t),wait_response_after_send=lambda *a,**k:True,sleep=lambda _:None,print=lambda *a:None)
             exec(compile(ast.Module(body=[fn],type_ignores=[]),filename,'exec'),ns)
             self.assertTrue(ns['run_dich_step'](page));self.assertEqual(calls,['chép lại nguyên văn',PROMPT]);self.assertEqual(s.evidence['text'],TEXT)
     def test_translation_feature_off_has_no_evidence_dom_reads(self):
         fn=next(n for n in ast.parse((ROOT/'run_chatgpt_batch.py').read_text(encoding='utf8')).body if isinstance(n,ast.FunctionDef) and n.name=='run_dich_step')
-        page=Page([]);ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={}),MAX_RETRY_DICH=1,PROMPT_CHEP_LAI='chép lại nguyên văn',PROMPT_DICH=PROMPT,
+        page=Page([]);ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={}),CFG={},pause_between_steps=lambda *a:None,PROMPT_CHEP_LAI='chép lại nguyên văn',PROMPT_DICH=PROMPT,
             get_assistant_response_signature=lambda _: {},send_prompt=lambda *a:None,wait_response_after_send=lambda *a,**k:True,sleep=lambda _:None,print=lambda *a:None)
         with patch('translation_evidence.checkpoint_safely',side_effect=AssertionError('OFF')):
             exec(compile(ast.Module(body=[fn],type_ignores=[]),'worker','exec'),ns);self.assertTrue(ns['run_dich_step'](page))
