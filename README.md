@@ -8,6 +8,11 @@
 
 > Dự án này là công cụ tự động hóa cá nhân, không phải sản phẩm chính thức của OpenAI/ChatGPT hay Google Gemini. Người dùng chịu trách nhiệm đảm bảo họ có quyền xử lý, dịch, tạo lại, lưu trữ và phân phối nội dung được đưa vào app.
 
+## Tài liệu hệ thống
+
+- [Đặc tả hệ thống dùng chung](docs/SYSTEM_SPEC.vi.md): chức năng, kiến trúc, dữ liệu, vận hành và đóng gói. Xem [mục 8](docs/SYSTEM_SPEC.vi.md#8-phân-biệt-phiên-bản-và-tài-liệu-lịch-sử) để phân biệt hành vi Gemini trên GitHub với bản đang thử cục bộ.
+- [Điểm bắt đầu cho tác nhân AI](AGENTS.md) và [hướng dẫn kiểm chứng](docs/VERIFICATION_GUIDE.vi.md).
+
 ## Tính năng
 
 - Chọn thư mục ảnh gốc và thư mục lưu ảnh đã Việt hóa.
@@ -225,6 +230,8 @@ System Settings > Privacy & Security > Files and Folders
 Desktop app for batch-processing book/comic images with ChatGPT or Google Gemini: upload an image, ask AI to transcribe it verbatim, translate the copied text, generate a localized image, download the result, and keep progress so the batch can continue or retry later.
 
 > This is a personal automation tool, not an official OpenAI/ChatGPT or Google Gemini product. Users are responsible for making sure they have the rights to process, translate, recreate, store, and distribute any content they use with the app.
+
+For architecture, data, operations, packaging, and the distinction between released and experimental behavior, see the [shared system specification (Vietnamese)](docs/SYSTEM_SPEC.vi.md). AI agents should start with [AGENTS.md](AGENTS.md).
 
 ## Features
 
