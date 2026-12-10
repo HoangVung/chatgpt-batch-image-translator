@@ -58,6 +58,13 @@ Bridge chỉ nhận thao tác được cho phép. Tác vụ theo sách yêu cầ
 - Nếu lô còn tiến triển thì để nguyên. Nếu đã xác nhận lỗi tạm thời có thể phục hồi, dùng nút phù hợp trong app để chạy tiếp từ ảnh chưa hoàn tất; xác minh không có worker trùng, không gửi lại lệnh chưa rõ trạng thái và không đụng ảnh hợp lệ. Nếu chưa thể chạy tiếp an toàn, ghi đúng điểm dừng và báo một lần khi cần can thiệp. Không lách hạn mức hay xác minh, không tự đổi tài khoản.
 - Phân biệt **tự dừng giữa lô**, **chờ giữa hai lô** và **đã xong cả sách**. Chỉ xác nhận tự sang lô khi thấy lô mới chạy mà không cần người bấm. Chỉ kết thúc giám sát khi đã đối chiếu đủ từng ảnh nguồn của **toàn bộ sách** với PNG hợp lệ và trạng thái tương ứng, kể cả ảnh bỏ sót trước điểm bắt đầu của lô gần nhất. Xem [skill phục hồi](../.agents/skills/batch-image-recovery/SKILL.md) để thao tác.
 
+#### Tạo và quản lý lịch giám sát
+
+1. **Tìm lịch hiện có** theo cặp máy + job (sách, workflow, nhà cung cấp, thư mục kết quả). Nếu đã có lịch cho đúng job thì cập nhật lịch đó; không tạo lịch trùng. Lịch giám sát job tách khỏi lịch đồng bộ GitHub.
+2. **Tạo lịch lặp mỗi 5 phút** trên công cụ lập lịch của tác nhân, theo múi giờ người vận hành (Việt Nam: `Asia/Ho_Chi_Minh`). Lưu trong nhiệm vụ: máy/workflow chính xác, nhà cung cấp, cách xác định đúng thư mục kết quả, mốc tiến độ đã kiểm chứng, cách chụp màn hình và đối chiếu đầu ra, phạm vi được phép khôi phục, nơi nhận thông báo và điều kiện dừng. Không ghi mật khẩu, cookie, ảnh sách hay đường dẫn riêng của một lần chạy vào tài liệu repo. Xác minh lịch đã bật và có lần chạy kế tiếp; lưu link lịch vào Activity của job nếu có.
+3. **Mỗi lần lịch chạy**, chỉ thao tác trên đúng máy và đúng job theo quy trình ở trên. Ghi thời điểm, tiến độ và bằng chứng vào cùng Activity theo dõi. Không nhắn khi tiến độ bình thường; chỉ báo khi có vướng mắc mới cần can thiệp hoặc khi đã xác minh xong cả sách. Nếu máy tạm không truy cập được, ghi rõ chưa kiểm chứng và thử lại kỳ sau, không suy ra app đã dừng.
+4. **Tắt đúng lịch của job** khi đã đối chiếu đủ toàn bộ ảnh của sách hoặc người dùng yêu cầu dừng. Không tự tắt chỉ vì xong một lô, app tạm dừng hay máy mất kết nối.
+
 ## 5. Dữ liệu, cấu hình và quyền ghi
 
 | Dữ liệu | Vị trí và quy tắc |
