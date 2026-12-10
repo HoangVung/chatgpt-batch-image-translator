@@ -51,6 +51,13 @@ Bridge chỉ nhận thao tác được cho phép. Tác vụ theo sách yêu cầ
 - **Gemini:** dùng worker chuẩn cho mọi sách, qua adapter `gemini_web.py`. Dùng profile Gemini, bộ nhận diện chat/lượt phản hồi, gửi và tải riêng. Với URL hội thoại chắc chắn, có thể khôi phục đúng chat một lần khi điều kiện phù hợp, không gửi lặp lượt đã xác nhận. Gemini tạm dừng thì không tự chuyển qua ChatGPT. Phân biệt hành vi chọn mô hình ở baseline với bản đang thử, xem mục 8.
 - **Các tình huống bất thường:** nếu Chrome mất lượt, app đứng nhưng trình duyệt còn trả lời, hoặc trình duyệt tự đóng, dùng [skill phục hồi](../.agents/skills/batch-image-recovery/SKILL.md). Khoảng 60 giây là mốc quan sát, không phải hạn ngắt. Xem màn hình app và Chrome, rồi đối chiếu log/checkpoint/PNG. Không khởi chạy hai job vào cùng output, không bỏ qua màn hình xác minh.
 
+### Giám sát một job dịch hết sách
+
+- Đây là quy trình **người vận hành hoặc tác nhân giám sát bên ngoài app**; không phải tính năng chụp ảnh hay tự sửa mỗi 5 phút của app. Khi nhận theo dõi đến hết sách, đặt lịch kiểm tra **mỗi 5 phút** trên đúng máy cho đến khi xác minh hoàn tất hoặc người dùng yêu cầu dừng.
+- Mỗi kỳ chụp **màn hình app của đúng sách**. Nếu app ngừng giữa lô hoặc không tiến triển, xem thêm Chrome đúng phiên nếu còn mở; nếu Chrome đã đóng thì đọc log cuối. Đối chiếu bước chép/dịch/tạo ảnh, checkpoint, CSV và ảnh đầu ra. Ảnh chụp chỉ hiện hình nền/đen không xác nhận app đã dừng hay máy đã khóa.
+- Nếu lô còn tiến triển thì để nguyên. Nếu đã xác nhận lỗi tạm thời có thể phục hồi, dùng nút phù hợp trong app để chạy tiếp từ ảnh chưa hoàn tất; xác minh không có worker trùng, không gửi lại lệnh chưa rõ trạng thái và không đụng ảnh hợp lệ. Nếu chưa thể chạy tiếp an toàn, ghi đúng điểm dừng và báo một lần khi cần can thiệp. Không lách hạn mức hay xác minh, không tự đổi tài khoản.
+- Phân biệt **tự dừng giữa lô**, **chờ giữa hai lô** và **đã xong cả sách**. Chỉ xác nhận tự sang lô khi thấy lô mới chạy mà không cần người bấm. Chỉ kết thúc giám sát khi đã đối chiếu đủ từng ảnh nguồn của **toàn bộ sách** với PNG hợp lệ và trạng thái tương ứng, kể cả ảnh bỏ sót trước điểm bắt đầu của lô gần nhất. Xem [skill phục hồi](../.agents/skills/batch-image-recovery/SKILL.md) để thao tác.
+
 ## 5. Dữ liệu, cấu hình và quyền ghi
 
 | Dữ liệu | Vị trí và quy tắc |
