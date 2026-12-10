@@ -19,6 +19,10 @@ Mục tiêu là giữ kết quả hợp lệ, tiếp tục đúng ảnh còn thi
 - Nếu app tự dừng **giữa lô**, kiểm tra app + Chrome + log/checkpoint trước khi thao tác. Tách trường hợp này với khoảng nghỉ giữa hai lô. Nếu xác định lỗi tạm thời đã qua và không còn worker hoặc lô đang đếm ngược, chọn nút app đúng trạng thái. Chỉ **Tiếp tục sau can thiệp** khi thấy đúng lệnh và đúng ảnh trong đúng chat; chỉ **Chạy batch mới** từ ảnh chưa hoàn tất khi không có nguy cơ gửi trùng. Giữ nguyên PNG hợp lệ. Nếu không thể tiếp tục an toàn, ghi lý do và ảnh đang dở; báo một lần khi cần người dùng can thiệp.
 - Sau khi phục hồi, kiểm tra app thật sự chạy và xác nhận có PNG hợp lệ khớp `progress.csv`. Nếu người dùng phải bấm Chạy, ghi rõ là chạy thủ công; không tính là auto-next. Theo dõi tiếp cả các ảnh bỏ sót trước điểm bắt đầu gần nhất; chỉ báo xong khi kiểm đủ toàn bộ sách, không dựa vào 10/10 của một lô hoặc checkpoint một mình. Không nhắn mỗi kỳ khi công việc vẫn tiến triển.
 
+## Khi máy khởi động lại hoặc không thấy cửa sổ
+
+Khi mất kết nối rồi truy cập lại mà không thấy cửa sổ, ngay kỳ đó kiểm tra giờ Windows khởi động, tiến trình của đúng app/worker (kể cả chạy ngầm), checkpoint, dòng CSV và PNG mới nhất. Không kết luận chỉ từ cửa sổ hay checkpoint cũ. Nếu Windows vừa khởi động lại, không còn app/worker và các ảnh đã lưu an toàn, mở đúng shortcut Desktop trỏ tới app.pyw, chọn đúng workflow, khôi phục qua nút Chạy. Nếu không xác minh được lệnh của ảnh dở đã gửi hay chưa, để riêng ảnh đó và chỉ chạy ảnh mới chưa gửi; lưu vết ảnh thiếu để xử lý trước khi kết thúc. Không báo khôi phục thành công cho tới khi thấy PNG mới hợp lệ khớp dòng done trong CSV.
+
 ## Chọn cách xử lý
 
 | Quan sát | Xử lý |
