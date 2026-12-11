@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; python3 -m pip install --no-input -r requirements.txt pytest opencv-python-headless numpy && (command -v pyenv >/dev/null 2>&1 && pyenv rehash || true) && (python3 -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); b = p.chromium.launch(headless=True); b.close(); p.stop()' >/dev/null 2>&1 || python3 -m playwright install chromium)"
+}
