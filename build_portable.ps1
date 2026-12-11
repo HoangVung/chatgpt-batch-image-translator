@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$AppName = "ChatGPT Batch Translator"
+$AppName = "Batch-WebAI-translator"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DistApp = Join-Path $Root "dist\$AppName"
 

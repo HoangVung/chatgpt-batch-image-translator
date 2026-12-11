@@ -1,4 +1,4 @@
-# ChatGPT Batch Translator - Portable Build
+# Batch-WebAI-translator - Portable Build
 
 ## Tao file EXE
 
@@ -11,15 +11,15 @@ build_portable.bat
 Sau khi build xong, app nam tai:
 
 ```text
-dist\ChatGPT Batch Translator\
+dist\Batch-WebAI-translator\
 ```
 
-Nen gui ca thu muc `ChatGPT Batch Translator` cho nguoi dung, khong chi gui rieng file `.exe`.
+Nen gui ca thu muc `Batch-WebAI-translator` cho nguoi dung, khong chi gui rieng file `.exe`.
 
 ## Cach nguoi dung chay
 
 1. Giai nen thu muc portable.
-2. Mo `ChatGPT Batch Translator.exe`.
+2. Mo `Batch-WebAI-translator.exe`.
 3. Chon thu muc anh goc va thu muc luu anh VN.
 4. Bam `Chay batch moi`.
 5. Lan dau app se mo browser de dang nhap ChatGPT.

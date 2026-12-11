@@ -499,6 +499,7 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(110px, 0.5fr) minmax(0, 1fr);
   gap: var(--spacing-3);
+  align-items: end;
 }
 
 .step-delays {

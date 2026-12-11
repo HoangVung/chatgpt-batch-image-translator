@@ -8,7 +8,7 @@ import sys
 from typing import Any
 
 
-WINDOWS_APP_USER_MODEL_ID = "ChatGPT.BatchImageTranslator"
+WINDOWS_APP_USER_MODEL_ID = "BatchWebAI.Translator"
 
 GWL_STYLE = -16
 WS_MINIMIZEBOX = 0x00020000

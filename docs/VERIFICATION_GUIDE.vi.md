@@ -1,4 +1,4 @@
-# Hướng dẫn kiểm chứng Batch Image Translator
+# Hướng dẫn kiểm chứng Batch-WebAI-translator
 
 Bắt đầu từ [đặc tả hệ thống](SYSTEM_SPEC.vi.md) để xác định hành vi cần giữ. Bảng dưới đây chỉ định tuyến kiểm thử; không mô tả chức năng thay cho đặc tả.
 

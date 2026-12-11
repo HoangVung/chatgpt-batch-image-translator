@@ -44,9 +44,18 @@ except Exception:
 BASE_DIR = Path(__file__).resolve().parent
 
 
+APP_DATA_DIR_NAME = "Batch-WebAI-translator"
+LEGACY_APP_DATA_DIR_NAME = "ChatGPT Batch Translator"
+
+
 def get_data_dir():
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ChatGPT Batch Translator"
+        base = Path.home() / "Library" / "Application Support"
+        new_dir = base / APP_DATA_DIR_NAME
+        legacy_dir = base / LEGACY_APP_DATA_DIR_NAME
+        if not new_dir.exists() and legacy_dir.exists():
+            return legacy_dir
+        return new_dir
     return BASE_DIR
 
 

@@ -106,9 +106,18 @@ APP_ICON_FILE = get_resource_path("assets", "app-icon.png")
 APP_ICON_ICO_FILE = get_resource_path("assets", "app-icon.ico")
 
 
+APP_DATA_DIR_NAME = "Batch-WebAI-translator"
+LEGACY_APP_DATA_DIR_NAME = "ChatGPT Batch Translator"
+
+
 def get_data_dir():
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ChatGPT Batch Translator"
+        base = Path.home() / "Library" / "Application Support"
+        new_dir = base / APP_DATA_DIR_NAME
+        legacy_dir = base / LEGACY_APP_DATA_DIR_NAME
+        if not new_dir.exists() and legacy_dir.exists():
+            return legacy_dir
+        return new_dir
     return APP_DIR
 
 
@@ -219,7 +228,7 @@ TEXT = {
         "account_waiting_status": "Đang chờ tài khoản ChatGPT khả dụng...",
         "login_ready": "Phiên ChatGPT đã sẵn sàng.",
         "login_ready_log": "=== PHIÊN CHATGPT ĐÃ SẴN SÀNG ===",
-        "service": "Dịch vụ",
+        "service": "Dịch vụ (Bấm để chọn ChatGPT Web hoặc Gemini Web)",
         "service_chatgpt": "ChatGPT",
         "service_gemini": "Google Gemini",
         "batch_size": "Số ảnh mỗi lần",
@@ -335,7 +344,7 @@ TEXT = {
         "account_waiting_status": "Waiting for an available ChatGPT account...",
         "login_ready": "The ChatGPT session is ready.",
         "login_ready_log": "=== CHATGPT SESSION IS READY ===",
-        "service": "Service",
+        "service": "Service (Click to choose ChatGPT Web or Gemini Web)",
         "service_chatgpt": "ChatGPT",
         "service_gemini": "Google Gemini",
         "batch_size": "Images per batch",
@@ -575,7 +584,7 @@ class TkScheduler(Scheduler):
 class ChatGPTBatchApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("ChatGPT Batch Translator PRO")
+        self.root.title("Batch-WebAI-translator")
         self.root.geometry("1180x820")
         self.root.minsize(900, 620)
         self.set_window_icon()
@@ -1187,7 +1196,7 @@ class ChatGPTBatchApp:
         chrome.pack(fill="x", padx=20, pady=(12, 8))
         ctk.CTkLabel(
             chrome,
-            text="ChatGPT Batch Image Translator",
+            text="Batch-WebAI-translator",
             text_color=c["text"],
             font=(self.ui_font, 18, "bold")
         ).pack(side="left")
@@ -1404,18 +1413,20 @@ class ChatGPTBatchApp:
         options.grid(row=2, column=0, columnspan=3, sticky="ew", padx=18, pady=(0, 14))
         options.columnconfigure(2, weight=1)
         service_field = ctk.CTkFrame(options, fg_color="transparent", corner_radius=0)
-        service_field.grid(row=0, column=0, sticky="nw", padx=(0, 24))
+        service_field.grid(row=0, column=0, sticky="sw", padx=(0, 24))
         batch_field = ctk.CTkFrame(options, fg_color="transparent", corner_radius=0)
-        batch_field.grid(row=0, column=1, sticky="nw", padx=(0, 24))
+        batch_field.grid(row=0, column=1, sticky="sw", padx=(0, 24))
         start_field = ctk.CTkFrame(options, fg_color="transparent", corner_radius=0)
-        start_field.grid(row=0, column=2, sticky="new")
+        start_field.grid(row=0, column=2, sticky="sew")
         start_field.columnconfigure(1, weight=1)
 
         ctk.CTkLabel(
             service_field,
             text=self.t("service"),
             text_color=c["field"],
-            font=(self.ui_font, 13)
+            font=(self.ui_font, 13),
+            wraplength=210,
+            justify="left",
         ).pack(anchor="w", pady=(0, 6))
 
         self.service_combo = ctk.CTkComboBox(

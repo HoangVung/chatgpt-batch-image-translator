@@ -38,9 +38,18 @@ def _inside(path, parent):
         return False
 
 
+_APP_STORAGE_DIR = "Batch-WebAI-translator"
+_LEGACY_APP_STORAGE_DIR = "ChatGPT Batch Translator"
+
+
 def _local_profile_root():
     local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-    return local / "ChatGPT Batch Translator" / "browser-profiles"
+    return local / _APP_STORAGE_DIR / "browser-profiles"
+
+
+def _legacy_local_profile_root():
+    local = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    return local / _LEGACY_APP_STORAGE_DIR / "browser-profiles"
 
 
 def effective_profile_dir(configured):
@@ -50,9 +59,10 @@ def effective_profile_dir(configured):
         return source
     canonical = _canonical(source)
     root = _local_profile_root()
+    legacy_root = _legacy_local_profile_root()
     # An already mapped path must not acquire another hash, even if a user has
     # placed LOCALAPPDATA beneath a directory with a cloud-provider name.
-    if _inside(canonical, _canonical(root)):
+    if _inside(canonical, _canonical(root)) or _inside(canonical, _canonical(legacy_root)):
         return source
     paths = (Path(configured).expanduser(), source)
     cloud = any(
@@ -69,7 +79,12 @@ def effective_profile_dir(configured):
         return source
     name = re.sub(r"[^\w.-]+", "-", source.name.casefold()).strip(".-")[:64] or "profile"
     identity = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:20]
-    return root / f"{name}-{identity}"
+    slug = f"{name}-{identity}"
+    new_target = root / slug
+    legacy_target = legacy_root / slug
+    if not new_target.exists() and legacy_target.exists():
+        return legacy_target
+    return new_target
 
 
 def _copy_ignore(source):
