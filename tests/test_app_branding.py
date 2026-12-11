@@ -58,10 +58,20 @@ class AppBrandingTests(unittest.TestCase):
         self.assertEqual(WEB_TEXT["vi"]["app_title"], "Batch-WebAI-translator")
         self.assertEqual(WEB_TEXT["en"]["app_title"], "Batch-WebAI-translator")
 
+    def test_service_selector_label_explains_chatgpt_and_gemini_web(self):
+        expected_vi = "Dịch vụ (Bấm để chọn ChatGPT Web hoặc Gemini Web)"
+        expected_en = "Service (Click to choose ChatGPT Web or Gemini Web)"
+        self.assertEqual(WEB_TEXT["vi"]["service"], expected_vi)
+        self.assertEqual(WEB_TEXT["en"]["service"], expected_en)
+        app_namespace = runpy.run_path(str(PROJECT_ROOT / "app.pyw"), run_name="app_service_label_test")
+        self.assertEqual(app_namespace["TEXT"]["vi"]["service"], expected_vi)
+        self.assertEqual(app_namespace["TEXT"]["en"]["service"], expected_en)
+
     def test_index_html_uses_batch_webai_translator(self):
         html = (PROJECT_ROOT / "ui" / "index.html").read_text(encoding="utf-8")
         self.assertIn("<title>Batch-WebAI-translator</title>", html)
         self.assertIn('id="window-title">Batch-WebAI-translator<', html)
+        self.assertIn('data-i18n="service">Service (Click to choose ChatGPT Web or Gemini Web)<', html)
         self.assertNotIn("ChatGPT Batch Translator", html)
         self.assertNotIn("Batch Image Translator", html)
 
