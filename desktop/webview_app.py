@@ -189,7 +189,7 @@ def run_webview() -> None:
         # Use the system caption so Windows can offer Snap Layouts on hover.
         native_caption = sys.platform == "win32"
         window = webview.create_window(
-            "ChatGPT Batch Translator",
+            "Batch-WebAI-translator",
             url=str(UI_ENTRYPOINT),
             js_api=bridge,
             width=1180,

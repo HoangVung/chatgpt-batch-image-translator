@@ -1,6 +1,6 @@
 ---
 name: batch-image-recovery
-description: Theo dõi, chẩn đoán và chạy tiếp lô dịch ảnh của Batch Image Translator trên Windows. Dùng khi Gemini không gửi prompt, mất lượt chat, trình duyệt tự đóng, app chờ can thiệp hoặc lô dừng giữa chừng.
+description: Theo dõi, chẩn đoán và chạy tiếp lô dịch ảnh của Batch-WebAI-translator trên Windows. Dùng khi Gemini không gửi prompt, mất lượt chat, trình duyệt tự đóng, app chờ can thiệp hoặc lô dừng giữa chừng.
 ---
 
 # Khôi phục lô dịch ảnh

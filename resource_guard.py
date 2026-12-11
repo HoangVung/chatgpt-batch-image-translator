@@ -69,9 +69,17 @@ def validate_resources(resources, other=()):
                 f"{a['path']} ↔ {b['path']}. Chọn thư mục riêng / Choose separate folders.")
 
 
+_LOCK_ROOT_NAME = "Batch-WebAI-translator"
+_LEGACY_LOCK_ROOT_NAME = "ChatGPT Batch Translator"
+
+
 def registry_dir():
-    base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else None
-    return Path(base or tempfile.gettempdir()) / "ChatGPT Batch Translator" / "resource-locks"
+    base = Path((os.environ.get("LOCALAPPDATA") if os.name == "nt" else None) or tempfile.gettempdir())
+    new_dir = base / _LOCK_ROOT_NAME / "resource-locks"
+    legacy_dir = base / _LEGACY_LOCK_ROOT_NAME / "resource-locks"
+    if not new_dir.exists() and legacy_dir.exists():
+        return legacy_dir
+    return new_dir
 
 
 def _lock(stream, blocking=False):

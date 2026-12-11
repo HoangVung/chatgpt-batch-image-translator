@@ -1,10 +1,10 @@
-# Đặc tả hệ thống Batch Image Translator
+# Đặc tả hệ thống Batch-WebAI-translator
 
 Đây là đặc tả dùng chung của toàn ứng dụng: mục tiêu, tính năng, cách tổ chức mã, dữ liệu, giao diện, vận hành và giới hạn. Bắt đầu từ tài liệu này trước khi sửa; xuống tài liệu chuyên sâu chỉ khi cần. Đối chiếu SHA, checkout, bản đóng gói và tiến trình đang chạy; chúng có thể không cùng phiên bản. Phần cuối phân biệt hành vi đã có trên GitHub với thay đổi đang thử.
 
 ## 1. Sản phẩm, người dùng và phạm vi
 
-Batch Image Translator là ứng dụng desktop xử lý hàng loạt ảnh sách/truyện người dùng được phép xử lý. Người vận hành chọn bộ ảnh, thư mục đích, dịch vụ và hồ sơ đã đăng nhập; ứng dụng điều phối từng ảnh từ nguyên bản đến PNG tiếng Việt. Tác nhân AI bảo trì app phải dựa trên trạng thái thật của từng sách, không chỉ trạng thái của cửa sổ đang chọn.
+Batch-WebAI-translator là ứng dụng desktop xử lý hàng loạt ảnh sách/truyện người dùng được phép xử lý. Người vận hành chọn bộ ảnh, thư mục đích, dịch vụ và hồ sơ đã đăng nhập; ứng dụng điều phối từng ảnh từ nguyên bản đến PNG tiếng Việt. Tác nhân AI bảo trì app phải dựa trên trạng thái thật của từng sách, không chỉ trạng thái của cửa sổ đang chọn.
 
 - **Đầu vào:** ảnh nguồn có tên theo quy ước, cài đặt từng sách, phiên web đã đăng nhập. **Đầu ra:** PNG, tiến trình và log; báo cáo hậu xử lý và bằng chứng là tùy chọn.
 - **Tích hợp:** điều khiển ChatGPT Web hoặc Gemini Web qua Playwright Chromium với profile cục bộ. Không phải tích hợp API, dịch vụ máy chủ hay hệ thống quản lý tài khoản của nhà cung cấp.
@@ -69,7 +69,7 @@ Bridge chỉ nhận thao tác được cho phép. Tác vụ theo sách yêu cầ
 
 | Dữ liệu | Vị trí và quy tắc |
 | --- | --- |
-| Cấu hình bền vững | `app_settings.json` cho Sách 1; `workflows/book-{2,3,4}/app_settings.json` cho các sách còn lại, tính từ thư mục dữ liệu app. Windows mặc định ở thư mục app; macOS trong Application Support. Backend đặt mặc định ở [desktop/runtime.py](../desktop/runtime.py) và xử lý tương thích cấu hình cũ. |
+| Cấu hình bền vững | `app_settings.json` cho Sách 1; `workflows/book-{2,3,4}/app_settings.json` cho các sách còn lại, tính từ thư mục dữ liệu app. Windows mặc định ở thư mục app; macOS dùng `~/Library/Application Support/Batch-WebAI-translator/` (tự động giữ tương thích thư mục cũ `ChatGPT Batch Translator` nếu đã tồn tại, và tương tự cho cache profile/resource lock trên Windows để không gián đoạn workflow hiện có). Backend đặt mặc định ở [desktop/runtime.py](../desktop/runtime.py) và xử lý tương thích cấu hình cũ. |
 | Cấu hình lúc chạy | Các khóa chính: `image_folder`, `download_folder`, `service`, `batch_size`, `start_from`, `auto_next_enabled`, `auto_next_delay_minutes`; các khóa tài khoản active và profile độc lập theo provider. Runtime truyền snapshot `BATCH_TRANSLATOR_SETTINGS_FILE` cùng các biến `RUN_MODE`, `SERVICE`, `START_FROM`, `BATCH_SIZE`; mode là `main`, `retry`, `force`, `login`. Bản đóng gói dùng `--worker`; source gọi worker Python trực tiếp. |
 | Ảnh nguồn và PNG | Nguồn `<số_trang>_<số_thứ_tự>.<jpg\|jpeg\|png\|webp>`; đích `{số_trang:05d}_{số_thứ_tự:05d}VN.png`. Tên đích cũ theo số trang chỉ hợp lệ khi không mơ hồ. Số trang in, chỉ số xử lý và tên file là các khái niệm khác nhau. Không ghi đè nguồn. |
 | Tiến trình và danh tính output | `progress.csv` là lịch sử, xét bản ghi mới nhất theo tên file nguồn và đối chiếu PNG; `done` thiếu PNG hợp lệ không được tính. `job_checkpoint.json` là ảnh chụp trạng thái gần nhất, không chứng minh tiến trình còn sống. `workflow_output.json` nhận dạng nguồn tương ứng với thư mục đích; chỉ xác nhận output cũ khi đúng nguồn. |

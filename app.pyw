@@ -106,9 +106,18 @@ APP_ICON_FILE = get_resource_path("assets", "app-icon.png")
 APP_ICON_ICO_FILE = get_resource_path("assets", "app-icon.ico")
 
 
+APP_DATA_DIR_NAME = "Batch-WebAI-translator"
+LEGACY_APP_DATA_DIR_NAME = "ChatGPT Batch Translator"
+
+
 def get_data_dir():
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ChatGPT Batch Translator"
+        base = Path.home() / "Library" / "Application Support"
+        new_dir = base / APP_DATA_DIR_NAME
+        legacy_dir = base / LEGACY_APP_DATA_DIR_NAME
+        if not new_dir.exists() and legacy_dir.exists():
+            return legacy_dir
+        return new_dir
     return APP_DIR
 
 
@@ -575,7 +584,7 @@ class TkScheduler(Scheduler):
 class ChatGPTBatchApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("ChatGPT Batch Translator PRO")
+        self.root.title("Batch-WebAI-translator")
         self.root.geometry("1180x820")
         self.root.minsize(900, 620)
         self.set_window_icon()
@@ -1187,7 +1196,7 @@ class ChatGPTBatchApp:
         chrome.pack(fill="x", padx=20, pady=(12, 8))
         ctk.CTkLabel(
             chrome,
-            text="ChatGPT Batch Image Translator",
+            text="Batch-WebAI-translator",
             text_color=c["text"],
             font=(self.ui_font, 18, "bold")
         ).pack(side="left")

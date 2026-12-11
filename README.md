@@ -1,4 +1,4 @@
-# ChatGPT Batch Image Translator
+# Batch-WebAI-translator
 
 **Tiếng Việt** | [English](#english)
 
@@ -145,10 +145,10 @@ Hoặc chạy:
 Sau khi build, app nằm tại:
 
 ```text
-dist\ChatGPT Batch Translator\
+dist\Batch-WebAI-translator\
 ```
 
-Hãy gửi cả thư mục `ChatGPT Batch Translator`, không chỉ gửi riêng file `.exe`.
+Hãy gửi cả thư mục `Batch-WebAI-translator`, không chỉ gửi riêng file `.exe`.
 
 ## Build macOS app
 
@@ -176,13 +176,13 @@ chmod +x build_macos.command
 Sau khi build, app nằm tại:
 
 ```text
-dist/ChatGPT Batch Translator.app
+dist/Batch-WebAI-translator.app
 ```
 
 Nếu macOS chặn app chưa sign/notarize, hãy right-click app, chọn **Open**, hoặc bỏ quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/ChatGPT Batch Translator.app"
+xattr -dr com.apple.quarantine "dist/Batch-WebAI-translator.app"
 ```
 
 ## Dữ liệu cá nhân và file không nên commit
@@ -214,8 +214,10 @@ Khi mở issue, đừng đăng cookie, session ChatGPT, profile browser, ảnh r
 Trên macOS, settings và profile mặc định được lưu tại:
 
 ```text
-~/Library/Application Support/ChatGPT Batch Translator/
+~/Library/Application Support/Batch-WebAI-translator/
 ```
+
+Các bản cài đặt trước đây đã có thư mục `~/Library/Application Support/ChatGPT Batch Translator/` sẽ tự động tiếp tục dùng thư mục cũ để không mất cấu hình hay workflow hiện có.
 
 Một số thư mục như Desktop, Documents hoặc Downloads có thể cần cấp quyền trong:
 
@@ -335,10 +337,10 @@ Or run:
 The built app will be in:
 
 ```text
-dist\ChatGPT Batch Translator\
+dist\Batch-WebAI-translator\
 ```
 
-Distribute the whole `ChatGPT Batch Translator` folder, not only the `.exe` file.
+Distribute the whole `Batch-WebAI-translator` folder, not only the `.exe` file.
 
 ## Build macOS App
 
@@ -366,13 +368,13 @@ chmod +x build_macos.command
 The built app will be in:
 
 ```text
-dist/ChatGPT Batch Translator.app
+dist/Batch-WebAI-translator.app
 ```
 
 If macOS blocks the unsigned/unnotarized app, right-click the app and choose **Open**, or remove quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/ChatGPT Batch Translator.app"
+xattr -dr com.apple.quarantine "dist/Batch-WebAI-translator.app"
 ```
 
 ## Private Data and Files Not To Commit
@@ -404,8 +406,10 @@ When opening an issue, do not post cookies, ChatGPT sessions, browser profiles, 
 On macOS, settings and the default browser profile are stored in:
 
 ```text
-~/Library/Application Support/ChatGPT Batch Translator/
+~/Library/Application Support/Batch-WebAI-translator/
 ```
+
+Existing installs with `~/Library/Application Support/ChatGPT Batch Translator/` automatically keep using the legacy folder so current settings and workflows stay intact.
 
 Some folders, such as Desktop, Documents, or Downloads, may require permissions in:
 

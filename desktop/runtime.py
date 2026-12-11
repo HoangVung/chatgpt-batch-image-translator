@@ -61,9 +61,18 @@ def get_app_dir() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
+APP_DATA_DIR_NAME = "Batch-WebAI-translator"
+LEGACY_APP_DATA_DIR_NAME = "ChatGPT Batch Translator"
+
+
 def get_data_dir(app_dir: Path | None = None) -> Path:
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "ChatGPT Batch Translator"
+        base = Path.home() / "Library" / "Application Support"
+        new_dir = base / APP_DATA_DIR_NAME
+        legacy_dir = base / LEGACY_APP_DATA_DIR_NAME
+        if not new_dir.exists() and legacy_dir.exists():
+            return legacy_dir
+        return new_dir
     return Path(app_dir or get_app_dir())
 
 
