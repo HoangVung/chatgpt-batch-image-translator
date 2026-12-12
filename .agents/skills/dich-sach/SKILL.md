@@ -1,0 +1,49 @@
+---
+name: dich-sach
+description: Dịch hoặc Việt hóa sách từ PDF hay bộ ảnh, từ tách trang PDF, chép nguyên văn và dịch qua Batch-WebAI-translator (ChatGPT/Gemini), giám sát và chạy bù, đến tạo PDF tiếng Việt bằng Vung PDF Tools. Dùng cả khi người dùng chỉ giao một khâu hoặc hỏi sách đã dịch đủ trang chưa.
+---
+
+# Dịch sách từ PDF đến PDF tiếng Việt
+
+Mỗi cuốn có một PDF nguồn trong kho chính, một thư mục ảnh gốc `-ZH` và tối đa một thư mục ảnh Việt chính `-V` (chỉ tạo khi bắt đầu dịch). Mỗi trang nguồn phải có đúng một ảnh Việt đã xác minh và chiếm đúng vị trí trong PDF cuối. Giữ nguyên nguồn, không tạo thêm bản dịch trùng, không trộn hai cuốn hoặc hai ấn bản. Làm khâu người dùng giao; tái sử dụng kết quả hợp lệ của khâu trước.
+
+## 1. Chốt nguồn, máy và phạm vi
+
+1. Dùng PDF hoặc ảnh người dùng có quyền xử lý. Xác định đúng cuốn/ấn bản từ bìa, nhan đề và số trang; nếu nghi trùng, so checksum của PDF. Không suy tên thật từ số thứ tự hay tên file. Không tự tìm/tải bản khác, không tự chia sẻ hay phát hành.
+2. Kiểm kho Google Drive chính và thư mục tương ứng trên máy: PDF nguồn, `-ZH`, `-V`, PDF Việt có sẵn, CSV/checkpoint nếu có. Với thư mục lớn, đọc hết phân trang. Nếu thấy file đầu ra đủ nhưng ở thư mục khác, xác minh đúng ấn bản trước khi hợp nhất hoặc đề nghị dọn. Không xóa/ghi đè bản cũ hay dùng bản diễn giải khác làm nguồn.
+3. Kiểm các tab đã cấu hình trên **cả ThinkPad P1 và Lenovo V14** nếu dùng chung Drive. Sách đang chạy, đang chờ hoặc được giao cho máy kia không phải sách mới. Chỉ một worker được ghi mỗi thư mục `-V`. Xác minh đúng máy, tab Sách 1–4, dịch vụ và đường dẫn thực tế; không suy từ lần trước. Kiểm tra mã nguồn và phiên app đang mở là hai việc khác nhau; không cập nhật checkout hoặc restart nếu còn lô chạy, trừ khi đã được giao xử lý đúng phiên và dừng an toàn.
+4. Ghi tổng trang PDF, phạm vi kỳ này, ảnh đầu/cuối, số trang in (nếu khác), ánh xạ tên ảnh và đoạn Việt hóa đã có. Ví dụ PDF trang 91 có thể là trang in 77; log “ảnh thứ 1 trong lô” cũng không phải trang 1. Khi nối bản dịch cũ, giữ ánh xạ theo số trang PDF gốc; không tự đặt lại số hay coi phần tiếp tục là cả cuốn. Khi chỉ chạy tiếp trang thiếu và đã xác minh nhận diện file cũ, để trống “Bắt đầu từ ảnh” để app quét hết đầu ra, trừ khi cần một phạm vi bắt đầu cụ thể.
+
+## 2. Tách PDF thành ảnh gốc
+
+1. Trong **Vung PDF Tools → Xuất ảnh từ PDF**, thêm PDF gốc, chọn thư mục đích `<tên cuốn>-ZH`; thường chọn `all`. Nếu nối tiếp thì chỉ xuất phạm vi được giao, giữ số trang PDF gốc. Chọn kiểu tên **Batch ChatGPT · 1_001** hoặc quy ước hiện có của đúng cuốn. Chọn JPG chất lượng đủ đọc hoặc PNG nếu cần giữ nét; tăng DPI khi công thức/chỉ số/biểu đồ khó đọc. Không mặc định 200 DPI của màn hình là chuẩn đầu ra in. Khi yêu cầu A4 300 DPI, kiểm ảnh đạt ít nhất 2480 × 3508 px đối với trang dọc A4; giữ tỷ lệ gốc, không kéo méo hoặc tuyên bố tăng chi tiết chỉ vì nội suy.
+2. Giữ bìa, trang trắng, phụ lục và trang cuối theo phạm vi chốt. Kiểm tổng số ảnh, từng chỉ số (không lỗ/trùng), ảnh đầu/cuối, trang có công thức nhỏ và ảnh có mở được. Một bộ 262 ảnh từ PDF 352 trang chỉ đầy đủ cho đoạn đã tách, không phải cho toàn cuốn.
+3. Nếu ảnh gốc đã đúng và đủ, bỏ qua tách lại. Không tạo đầu ra tiếng Việt trong `-ZH`.
+
+## 3. Dịch từng ảnh và dựng trang
+
+- Trong **Batch-WebAI-translator**, chọn đúng tab rảnh, nguồn `-ZH`, đích `-V`, ChatGPT hoặc Gemini theo yêu cầu, chọn hồ sơ đã đăng nhập. Giữ riêng cấu hình các tab khác. Số ảnh/lô thường là **10** nếu không có chỉ dẫn khác. Bật **Tự chạy batch tiếp theo** nếu mục tiêu là chạy tới hết; xác minh giao diện đã lưu và đọc đúng tổng đầu vào. Bấm **Chạy** một lần; kiểm có ảnh Việt đầu tiên thật và dòng tương ứng trong `progress.csv`.
+- Mỗi ảnh có một cuộc chat riêng: xác nhận ảnh nguồn đã đính kèm → **“Chép lại nguyên văn”** → **“Dịch bản chép lại”** → tạo ảnh từ chính bản dịch. Chờ và xác minh từng lượt được gửi, phản hồi đúng bước và ảnh trả về đúng cuộc chat; không tính preview đang tạo, ảnh placeholder hoặc văn bản là PNG. Với Gemini, dùng ô chat hiện tại, không phụ thuộc việc tìm nút mô hình Neon. Nếu người dùng dùng prompt 3 ngắn, giữ đúng **“Tạo ảnh nền trắng chữ đen với bản dịch”**; không áp lên dự án có yêu cầu bố cục/kiểu riêng.
+- Dịch đầy đủ sang tiếng Việt, không tóm tắt, không song ngữ nếu không được yêu cầu. Giữ công thức, ký hiệu, chỉ số, số bài, hình/bảng, chú thích, tiêu đề và số trang. Dùng thuật ngữ nhất quán (ví dụ *duality* → đối ngẫu, *continued fraction* → liên phân số, *symmedian* → đường đối trung). Câu cắt giữa hai trang giữ liền mạch và không thêm mệnh đề; chữ đầu trang viết thường nếu nối câu chưa kết thúc. Kiểm dấu tiếng Việt, chữ không chồng/tràn, không ăn vào hình, đủ hai cột nếu bản gốc có. Không dùng độ phân giải xem trước làm độ phân giải giao.
+- Nếu đã chốt chế độ trang trắng (như luồng ChatGPT trên ThinkPad), chỉ sao thành PNG trắng đúng kích thước/thứ tự khi ảnh nguồn **thực sự trắng**. Không phân loại bìa sáng, trang ít chữ hoặc ảnh tạo đang có hoạt ảnh xám là trắng/đen. Nếu cần chế bản cố định, dùng quy trình [BOOK_LAYOUT](../../../BOOK_LAYOUT.md) thay vì tự thay prompt hay vẽ lại tùy ý.
+- Lưu PNG theo quy ước của app và giữ liên kết nguồn → ảnh Việt (ví dụ `1_001.jpg → 00001_00001VN.png`). Giữ file cũ hợp lệ đến khi xác minh bản thay thế; không tự ghi `done` chỉ vì có câu trả lời hoặc đã bấm gửi.
+
+## 4. Giám sát và phục hồi
+
+Đọc [batch-image-recovery](../batch-image-recovery/SKILL.md) và [JOB_COMPLETION](../../../JOB_COMPLETION.md). Khi được giao giám sát cả cuốn, đặt lịch thực sự chạy được: mặc định 5 phút trong giai đoạn chưa ổn; sau hai lô 10 ảnh không lỗi và xác nhận tự sang lô, chuyển 30 phút nếu người dùng đã chốt. Giữ nhịp báo cáo đã thống nhất; chỉ thúc khi có chặn mới hoặc cần anh quyết định, không báo lặp một lỗi. Chỉ dừng theo dõi khi đủ cuốn hoặc có chỉ dẫn dừng.
+
+- Mỗi kỳ nhìn **màn hình app của đúng tab**, đọc log + `progress.csv` + checkpoint và đối chiếu PNG. Nếu bất thường, xem **đúng cửa sổ Chrome và đúng ảnh/bước** bằng Computer Use. Khoảng 60 giây không tiến triển là mốc kiểm tra, không phải hạn hủy; `busy=False` có thể vẫn còn kết quả cần tải. Chụp thất bại hoặc chỉ thấy overlay không chứng minh app thu nhỏ, tắt hay máy ngủ. Nếu Chrome đã đóng, đọc log trước, phân biệt tạm nghỉ/đếm ngược với treo. Nếu mất desktop, kiểm tra bằng file/tiến trình khả dụng; không bỏ qua khóa Windows hay thu thập mã PIN.
+- Đang tăng tiến độ hoặc đếm ngược tự chạy: **không bấm thêm**. Nếu app chờ can thiệp, lệnh đã xuất hiện đúng chat và có kết quả: không gửi lần nữa; chọn **Tiếp tục sau can thiệp** đúng tab một lần, nếu app đang cho phép.
+- Nếu xác minh chắc lệnh **vẫn còn nguyên trong ô nhập** đúng ảnh, đúng bước, đúng chat, chưa xuất hiện trong lượt mới và nút Gửi sẵn sàng, có quyền thao tác, không có cảnh báo/xác minh/hạn mức: bấm Gửi đúng bản nháp một lần → thấy lượt gửi thật → bấm **Tiếp tục sau can thiệp** khi app đang chờ. Không soạn lệnh mới hay gửi trùng. Nếu không chắc, không gửi.
+- Gemini đã trả văn bản thay vì ảnh: kiểm xem đang thật sự tạo, đang tải, hay đã trả lời xong mà không có ảnh. Không đánh dấu thành công và không dán lại lệnh vào chat đã gửi. Khi worker đã dừng, xác nhận không còn tác vụ sống và xác định ảnh thiếu, dùng chức năng chạy lại đúng ảnh/lô theo chỉ dẫn khôi phục; nếu không an toàn, giữ bằng chứng và báo chặn.
+- Hạn mức, đăng nhập/xác minh, phiên lỗi và browser crash là các trạng thái khác nhau. Tôn trọng hạn mức và yêu cầu xác minh của nhà cung cấp, không đổi tài khoản để vượt giới hạn. Không thử liên tục khi gặp lỗi giống nhau.
+- Sau can thiệp kiểm PNG mới đọc được và CSV khớp. Nếu phải sửa code theo yêu cầu, xác nhận đã dừng an toàn đúng lô rồi dùng shortcut Desktop mở lại **app.pyw** đúng checkout, không cần build EXE. Không ngắt lô khác. Khi chưa xác nhận được trạng thái ảnh dở, giữ danh sách cần đối chiếu để không bỏ sót.
+
+## 5. Kiểm đủ 100% và xuất PDF Việt
+
+1. Tạo danh sách trang theo thứ tự PDF gốc. Đối chiếu **từng số trang**, không chỉ so số lượng: mỗi trang có đúng một ảnh Việt đọc được, đúng nguồn và có dữ liệu; xác minh CSV/checkpoint nếu app có ghi. Loại PNG lỗi, trang sai/bị lặp, file log, ảnh thumbnail, bản tạm và kết quả khác ấn bản khỏi danh sách. `done`, `EXIT CODE: 0`, `10/10`, hoặc `complete` của một phạm vi kể từ “Bắt đầu từ ảnh” không chứng minh đủ cuốn. Chạy bù đúng trang thiếu/hỏng; nếu chưa đủ, báo rõ phạm vi, không xuất hay gọi là PDF hoàn chỉnh trừ khi được yêu cầu bản một phần.
+2. Nếu PDF Việt đã có, kiểm số trang và đúng ấn bản; giữ nguyên bản đúng, không tạo trùng. Nếu chưa có: trên máy có Drive và app, chọn **Vung PDF Tools → Tạo PDF từ ảnh**. Xóa **danh sách trong app** của cuốn trước (không xóa file). Chọn toàn bộ **ảnh đã dịch của một cuốn**, bằng **Thêm file** hoặc **Thêm thư mục** khi đã xác nhận thư mục chỉ đưa vào đúng ảnh cần ghép. Số file trong app phải khớp số trang; kiểm thứ tự số, đặc biệt 2/10/100, các đoạn tên khác nhau và trang trắng. Nếu tên đủ số 0 đứng đầu thì **Sắp xếp theo tên** được; nếu không, kiểm và sắp theo số thật. Thứ tự app là thứ tự PDF.
+3. Bấm **Tạo PDF**, xác nhận **Save As** vào chính thư mục `-V`, mặc định `<tên cuốn>-V.pdf`; không ghi đè. Chờ xác nhận đã xuất xong, không bấm trùng hoặc khởi động lô xuất khác trong cùng app. Với PDF lớn trên Drive, chờ đồng bộ rồi mở lại; thấy có file chưa chứng minh hoàn tất.
+4. Kiểm file PDF có dữ liệu, mở được, số trang PDF đúng, xem trang đầu/cuối và vài trang giữa/công thức. Nếu còn thiếu kiểm tra, ghi đúng “đã xuất, chưa xác minh số trang/chất lượng”. Bàn giao link PDF/Drive, số trang đã kiểm, phân biệt mới tạo/đã có/bị loại; nếu giữa chừng, ghi sách, máy, tab, ảnh thiếu và hành động tiếp theo để tác nhân khác tiếp tục không làm lại.
+
+Xem [đặc tả hệ thống](../../../docs/SYSTEM_SPEC.vi.md) để tìm đúng chức năng và giới hạn phiên bản. Skill này là quy trình vận hành, không ghi thông tin đăng nhập, không thay thế việc kiểm chứng dữ liệu hay cấp quyền thao tác.
