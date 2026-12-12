@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_NAME="Batch-WebAI-translator"
+APP_NAME="Free-of-Charges-Books-Translator"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_APP="$ROOT/dist/$APP_NAME.app"
 PYTHON_BIN="${PYTHON_BIN:-python3}"

@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$AppName = "Batch-WebAI-translator"
+$AppName = "Free-of-Charges-Books-Translator"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DistApp = Join-Path $Root "dist\$AppName"
 

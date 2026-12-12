@@ -40,7 +40,7 @@ WEB_TEXT = {
         "quota_recovery_due": "Đã đến giờ dự kiến; cần thử tạo ảnh để xác nhận.",
         "quota_recovery_unknown_title": "Thông báo không có thời gian chờ; chưa tính được giờ phục hồi.",
 
-        "app_title": "Batch-WebAI-translator",
+        "app_title": "Free-of-Charges-Books-Translator",
         "dashboard": "Bảng điều khiển",
         "configuration": "Cấu hình",
         "actions": "Thao tác",
@@ -170,7 +170,7 @@ WEB_TEXT = {
         "quota_recovery_due": "The estimated time has arrived; try generating to confirm.",
         "quota_recovery_unknown_title": "The notice has no wait duration; recovery time cannot be estimated.",
 
-        "app_title": "Batch-WebAI-translator",
+        "app_title": "Free-of-Charges-Books-Translator",
         "dashboard": "Dashboard",
         "configuration": "Configuration",
         "actions": "Actions",

@@ -584,7 +584,7 @@ class TkScheduler(Scheduler):
 class ChatGPTBatchApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Batch-WebAI-translator")
+        self.root.title("Free-of-Charges-Books-Translator")
         self.root.geometry("1180x820")
         self.root.minsize(900, 620)
         self.set_window_icon()
@@ -1196,7 +1196,7 @@ class ChatGPTBatchApp:
         chrome.pack(fill="x", padx=20, pady=(12, 8))
         ctk.CTkLabel(
             chrome,
-            text="Batch-WebAI-translator",
+            text="Free-of-Charges-Books-Translator",
             text_color=c["text"],
             font=(self.ui_font, 18, "bold")
         ).pack(side="left")

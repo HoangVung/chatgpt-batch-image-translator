@@ -1,10 +1,10 @@
-# Đặc tả hệ thống Batch-WebAI-translator
+# Đặc tả hệ thống Free-of-Charges-Books-Translator
 
 Đây là đặc tả dùng chung của toàn ứng dụng: mục tiêu, tính năng, cách tổ chức mã, dữ liệu, giao diện, vận hành và giới hạn. Bắt đầu từ tài liệu này trước khi sửa; xuống tài liệu chuyên sâu chỉ khi cần. Đối chiếu SHA, checkout, bản đóng gói và tiến trình đang chạy; chúng có thể không cùng phiên bản. Phần cuối phân biệt hành vi đã có trên GitHub với thay đổi đang thử.
 
 ## 1. Sản phẩm, người dùng và phạm vi
 
-Batch-WebAI-translator là ứng dụng desktop xử lý hàng loạt ảnh sách/truyện người dùng được phép xử lý. Người vận hành chọn bộ ảnh, thư mục đích, dịch vụ và hồ sơ đã đăng nhập; ứng dụng điều phối từng ảnh từ nguyên bản đến PNG tiếng Việt. Tác nhân AI bảo trì app phải dựa trên trạng thái thật của từng sách, không chỉ trạng thái của cửa sổ đang chọn.
+Free-of-Charges-Books-Translator là ứng dụng desktop xử lý hàng loạt ảnh sách/truyện người dùng được phép xử lý. Người vận hành chọn bộ ảnh, thư mục đích, dịch vụ và hồ sơ đã đăng nhập; ứng dụng điều phối từng ảnh từ nguyên bản đến PNG tiếng Việt. Tác nhân AI bảo trì app phải dựa trên trạng thái thật của từng sách, không chỉ trạng thái của cửa sổ đang chọn.
 
 - **Đầu vào:** ảnh nguồn có tên theo quy ước, cài đặt từng sách, phiên web đã đăng nhập. **Đầu ra:** PNG, tiến trình và log; báo cáo hậu xử lý và bằng chứng là tùy chọn.
 - **Tích hợp:** điều khiển ChatGPT Web hoặc Gemini Web qua Playwright Chromium với profile cục bộ. Không phải tích hợp API, dịch vụ máy chủ hay hệ thống quản lý tài khoản của nhà cung cấp.

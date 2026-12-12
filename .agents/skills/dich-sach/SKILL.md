@@ -1,6 +1,6 @@
 ---
 name: dich-sach
-description: Dịch hoặc Việt hóa sách từ PDF hay bộ ảnh, từ tách trang PDF, chép nguyên văn và dịch qua Batch-WebAI-translator (ChatGPT/Gemini), giám sát và chạy bù, đến tạo PDF tiếng Việt bằng Vung PDF Tools. Dùng cả khi người dùng chỉ giao một khâu hoặc hỏi sách đã dịch đủ trang chưa.
+description: Dịch hoặc Việt hóa sách từ PDF hay bộ ảnh, từ tách trang PDF, chép nguyên văn và dịch qua Free-of-Charges-Books-Translator (ChatGPT/Gemini), giám sát và chạy bù, đến tạo PDF tiếng Việt bằng Vung PDF Tools. Dùng cả khi người dùng chỉ giao một khâu hoặc hỏi sách đã dịch đủ trang chưa.
 ---
 
 # Dịch sách từ PDF đến PDF tiếng Việt
@@ -22,7 +22,7 @@ Mỗi cuốn có một PDF nguồn trong kho chính, một thư mục ảnh gố
 
 ## 3. Dịch từng ảnh và dựng trang
 
-- Trong **Batch-WebAI-translator**, chọn đúng tab rảnh, nguồn `-ZH`, đích `-V`, ChatGPT hoặc Gemini theo yêu cầu, chọn hồ sơ đã đăng nhập. Giữ riêng cấu hình các tab khác. Số ảnh/lô thường là **10** nếu không có chỉ dẫn khác. Bật **Tự chạy batch tiếp theo** nếu mục tiêu là chạy tới hết; xác minh giao diện đã lưu và đọc đúng tổng đầu vào. Bấm **Chạy** một lần; kiểm có ảnh Việt đầu tiên thật và dòng tương ứng trong `progress.csv`.
+- Trong **Free-of-Charges-Books-Translator**, chọn đúng tab rảnh, nguồn `-ZH`, đích `-V`, ChatGPT hoặc Gemini theo yêu cầu, chọn hồ sơ đã đăng nhập. Giữ riêng cấu hình các tab khác. Số ảnh/lô thường là **10** nếu không có chỉ dẫn khác. Bật **Tự chạy batch tiếp theo** nếu mục tiêu là chạy tới hết; xác minh giao diện đã lưu và đọc đúng tổng đầu vào. Bấm **Chạy** một lần; kiểm có ảnh Việt đầu tiên thật và dòng tương ứng trong `progress.csv`.
 - Mỗi ảnh có một cuộc chat riêng: xác nhận ảnh nguồn đã đính kèm → **“Chép lại nguyên văn”** → **“Dịch bản chép lại”** → tạo ảnh từ chính bản dịch. Chờ và xác minh từng lượt được gửi, phản hồi đúng bước và ảnh trả về đúng cuộc chat; không tính preview đang tạo, ảnh placeholder hoặc văn bản là PNG. Với Gemini, dùng ô chat hiện tại, không phụ thuộc việc tìm nút mô hình Neon. Nếu người dùng dùng prompt 3 ngắn, giữ đúng **“Tạo ảnh nền trắng chữ đen với bản dịch”**; không áp lên dự án có yêu cầu bố cục/kiểu riêng.
 - Dịch đầy đủ sang tiếng Việt, không tóm tắt, không song ngữ nếu không được yêu cầu. Giữ công thức, ký hiệu, chỉ số, số bài, hình/bảng, chú thích, tiêu đề và số trang. Dùng thuật ngữ nhất quán (ví dụ *duality* → đối ngẫu, *continued fraction* → liên phân số, *symmedian* → đường đối trung). Câu cắt giữa hai trang giữ liền mạch và không thêm mệnh đề; chữ đầu trang viết thường nếu nối câu chưa kết thúc. Kiểm dấu tiếng Việt, chữ không chồng/tràn, không ăn vào hình, đủ hai cột nếu bản gốc có. Không dùng độ phân giải xem trước làm độ phân giải giao.
 - Nếu đã chốt chế độ trang trắng (như luồng ChatGPT trên ThinkPad), chỉ sao thành PNG trắng đúng kích thước/thứ tự khi ảnh nguồn **thực sự trắng**. Không phân loại bìa sáng, trang ít chữ hoặc ảnh tạo đang có hoạt ảnh xám là trắng/đen. Nếu cần chế bản cố định, dùng quy trình [BOOK_LAYOUT](../../../BOOK_LAYOUT.md) thay vì tự thay prompt hay vẽ lại tùy ý.

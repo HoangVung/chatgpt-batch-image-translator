@@ -1,6 +1,6 @@
 # Hướng dẫn tác nhân AI trong repo
 
-## Batch-WebAI-translator
+## Free-of-Charges-Books-Translator
 
 - Bắt đầu từ [Đặc tả hệ thống dùng chung](docs/SYSTEM_SPEC.vi.md) để nắm chức năng và giao diện, kiến trúc, dữ liệu, vận hành, bố cục và đóng gói. Đối chiếu code theo SHA của checkout trước khi sửa; các tài liệu kế hoạch cũ không phải đặc tả phiên bản đang chạy.
 - Khi dịch trọn cuốn hoặc làm một khâu từ PDF đến PDF Việt, đọc [skill dich-sach](.agents/skills/dich-sach/SKILL.md): tách ảnh, dịch theo lô, kiểm đủ từng trang và xuất PDF bằng Vung PDF Tools.

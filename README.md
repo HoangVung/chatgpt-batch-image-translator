@@ -1,4 +1,4 @@
-# Batch-WebAI-translator
+# Free-of-Charges-Books-Translator
 
 **Tiếng Việt** | [English](#english)
 
@@ -10,7 +10,7 @@
 - **Tự động dịch từ trang đầu đến trang cuối.** Khi bật tự chạy lô kế tiếp, app lần lượt chép, dịch, tạo và lưu ảnh tiếng Việt. Tiến trình được lưu để chạy tiếp khi bị gián đoạn, không phải làm tay từng trang. Nếu cần đăng nhập lại hoặc hết hạn mức, app có thể phải tạm dừng.
 - **Bản dịch gần bố cục sách gốc.** Kết quả vẫn theo từng trang, hướng tới giữ cách trình bày, công thức, bảng và hình minh họa. Mức độ giống tùy chất lượng ảnh nguồn và kết quả AI; nên soát lại trước khi ghép PDF.
 
-![Giao diện Batch-WebAI-translator: bốn phiên sách, cấu hình, nhật ký và tiến độ lô](docs/images/batch-webai-translator.webp)
+![Giao diện Free-of-Charges-Books-Translator: bốn phiên sách, cấu hình, nhật ký và tiến độ lô](docs/images/batch-webai-translator.webp)
 
 *Giao diện hiện tại trên `main`, hiển thị bằng dữ liệu mẫu. Thanh bên theo dõi từng sách; cụm Thao tác ở dưới điều khiển sách đang chọn.*
 
@@ -18,7 +18,7 @@
 
 ## Bắt đầu nhanh
 
-1. Tải bản Windows portable từ [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) hoặc [chạy từ source](#chạy-từ-source). Giải nén cả thư mục portable, không tách riêng `.exe`.
+1. Tải bản Windows portable từ [GitHub Releases](https://github.com/HoangVung/Free-of-Charges-Books-Translator/releases) hoặc [chạy từ source](#chạy-từ-source). Giải nén cả thư mục portable, không tách riêng `.exe`.
 2. Chọn một tab **Sách 1–4**, một dịch vụ (**ChatGPT** hoặc **Google Gemini**) và đăng nhập trong phiên trình duyệt do app mở. Chọn thư mục ảnh nguồn `-ZH` và đích `-V` riêng cho sách đó.
 3. Chọn số ảnh mỗi lô, bật **Tự chạy batch tiếp theo** nếu cần, **Lưu cấu hình** rồi bấm **Chạy**. Để trống **Bắt đầu từ ảnh** nếu muốn app rà toàn bộ thư mục và bỏ qua kết quả hợp lệ; chỉ nhập khi cần giới hạn điểm bắt đầu.
 4. Xem **Nhật ký xử lý**, tiến độ lô và **Cả thư mục** ở thanh bên. Một lô `10/10` không có nghĩa cả sách đã xong: đối chiếu từng ảnh nguồn với PNG tiếng Việt và `progress.csv`, kể cả trang nằm trước điểm bắt đầu.
@@ -154,10 +154,10 @@ Hoặc chạy:
 Sau khi build, app nằm tại:
 
 ```text
-dist\Batch-WebAI-translator\
+dist\Free-of-Charges-Books-Translator\
 ```
 
-Hãy gửi cả thư mục `Batch-WebAI-translator`, không chỉ gửi riêng file `.exe`.
+Hãy gửi cả thư mục `Free-of-Charges-Books-Translator`, không chỉ gửi riêng file `.exe`.
 
 ## Build macOS app
 
@@ -185,13 +185,13 @@ chmod +x build_macos.command
 Sau khi build, app nằm tại:
 
 ```text
-dist/Batch-WebAI-translator.app
+dist/Free-of-Charges-Books-Translator.app
 ```
 
 Nếu macOS chặn app chưa sign/notarize, hãy right-click app, chọn **Open**, hoặc bỏ quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/Batch-WebAI-translator.app"
+xattr -dr com.apple.quarantine "dist/Free-of-Charges-Books-Translator.app"
 ```
 
 ## Dữ liệu cá nhân và file không nên commit
@@ -244,7 +244,7 @@ System Settings > Privacy & Security > Files and Folders
 - **Automates translation from the first page to the last.** With automatic batch chaining enabled, the app transcribes, translates, generates, and saves Vietnamese page images. It saves progress so you can resume after interruptions instead of processing each page by hand. Account sign-in or usage limits can still pause a run.
 - **Keeps the translated book close to the original layout.** Page-by-page output aims to retain the original formatting, formulas, tables, and illustrations. Fidelity varies with the source and AI output, so review the pages before assembling the PDF.
 
-![English interface of Batch-WebAI-translator showing four book workflows, settings, process log, and batch progress](docs/images/batch-webai-translator-en.webp)
+![English interface of Free-of-Charges-Books-Translator showing four book workflows, settings, process log, and batch progress](docs/images/batch-webai-translator-en.webp)
 
 *English interface shown with sample data. Raw worker and provider log messages remain in their original language for troubleshooting.*
 
@@ -256,7 +256,7 @@ For architecture, data, operations, packaging, and the distinction between relea
 
 ## Quick Start
 
-Download the full Windows portable ZIP from [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) or [run from source](#run-from-source). Choose **English** under **Language** in the lower-left sidebar. Then select a book tab, provider, and separate source/output folders, save, and run. Check the batch counter and the folder counter separately: a finished batch does not prove all pages are present. For PDF preparation and final assembly with the separate Vung PDF Tools app, see the [book translation skill (Vietnamese)](.agents/skills/dich-sach/SKILL.md).
+Download the full Windows portable ZIP from [GitHub Releases](https://github.com/HoangVung/Free-of-Charges-Books-Translator/releases) or [run from source](#run-from-source). Choose **English** under **Language** in the lower-left sidebar. Then select a book tab, provider, and separate source/output folders, save, and run. Check the batch counter and the folder counter separately: a finished batch does not prove all pages are present. For PDF preparation and final assembly with the separate Vung PDF Tools app, see the [book translation skill (Vietnamese)](.agents/skills/dich-sach/SKILL.md).
 
 ## Features
 
@@ -360,10 +360,10 @@ Or run:
 The built app will be in:
 
 ```text
-dist\Batch-WebAI-translator\
+dist\Free-of-Charges-Books-Translator\
 ```
 
-Distribute the whole `Batch-WebAI-translator` folder, not only the `.exe` file.
+Distribute the whole `Free-of-Charges-Books-Translator` folder, not only the `.exe` file.
 
 ## Build macOS App
 
@@ -391,13 +391,13 @@ chmod +x build_macos.command
 The built app will be in:
 
 ```text
-dist/Batch-WebAI-translator.app
+dist/Free-of-Charges-Books-Translator.app
 ```
 
 If macOS blocks the unsigned/unnotarized app, right-click the app and choose **Open**, or remove quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/Batch-WebAI-translator.app"
+xattr -dr com.apple.quarantine "dist/Free-of-Charges-Books-Translator.app"
 ```
 
 ## Private Data and Files Not To Commit
