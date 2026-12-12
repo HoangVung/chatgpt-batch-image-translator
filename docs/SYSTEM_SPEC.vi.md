@@ -42,6 +42,7 @@ Bridge chỉ nhận thao tác được cho phép. Tác vụ theo sách yêu cầ
 
 1. **Chuẩn bị:** kiểm tra nguồn, đích, profile và xung đột. Chụp cấu hình, chọn worker, dựng tập ảnh từ nguồn và điểm bắt đầu. Nếu không còn ảnh cần xử lý, không khởi động trình duyệt chỉ để thoát.
 2. **Theo ảnh:** tạo chat mới, gắn đúng ảnh và kiểm tra ô nhập; chép nguyên văn, dịch, tạo ảnh lần lượt trong cùng hội thoại. Chỉ tiến bước sau khi thấy phản hồi mới tương ứng. Việc đã bấm nút gửi không đủ chứng minh lượt xuất hiện. Không gửi lại mù quáng khi trạng thái gửi không rõ.
+   - Nếu ảnh gốc được xác định là trang trắng, app lưu ngay PNG cùng kích thước vào thư mục kết quả, ghi hoàn tất và không gửi ba prompt hoặc ghi nhận lượt tạo ảnh. Ảnh có nội dung dù thưa (ví dụ chỉ có số trang) vẫn chạy luồng bình thường.
 3. **Lưu:** tìm ảnh mới từ lượt tạo ảnh, tải, xác thực và chuẩn hóa PNG; ghi trạng thái hoàn tất sau khi lưu. Giữ ảnh đã hợp lệ; nếu chạy lại một ảnh đã có kết quả, giữ bản cũ đến khi có bản thay thế hợp lệ. Sai hoặc không rõ liên kết lượt phản hồi không được tính là thành công.
 4. **Kết thúc lô:** controller dùng kết quả lô và trạng thái job để quyết định tự chạy tiếp, retry có giới hạn, chờ thao tác hoặc kết thúc. Lô và job không đồng nghĩa. `0` là chạy bình thường, chỉ `job.state=complete` mới xác nhận xong phạm vi; `1` lỗi vận hành; `2` có lỗi ảnh; `3` không tiến triển; `4` chờ hạn mức ChatGPT; `5` Gemini tạm dừng. Hết hạn mức, cảnh báo, dừng thủ công và ảnh hỏng không phải cùng trạng thái. Xem [JOB_COMPLETION.md](../JOB_COMPLETION.md) cho quy tắc chi tiết.
 

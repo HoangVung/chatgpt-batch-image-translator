@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from PIL import Image
+import png_attachments
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +54,9 @@ class WorkerLayoutMixin:
         self.namespace = {
             "__builtins__": safe_builtins,
             "Image": Image,
+            "png_attachments": png_attachments,
+            # Exercise only the nonblank path; real detection has separate tests.
+            "save_blank_source_as_png": lambda *_: False,
             "os": SimpleNamespace(path=os.path, environ=self.environ),
             "SERVICE": "chatgpt",
             "DOWNLOAD_FOLDER": str(self.downloads),
