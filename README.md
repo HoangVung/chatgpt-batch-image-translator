@@ -4,6 +4,12 @@
 
 Ứng dụng desktop giúp xử lý hàng loạt ảnh sách/truyện bằng ChatGPT hoặc Google Gemini: upload ảnh, yêu cầu chép lại nguyên văn, dịch bản chép lại, tạo ảnh Việt hóa, tải ảnh kết quả và ghi tiến trình để có thể chạy tiếp hoặc retry.
 
+### Điểm khác biệt
+
+- **Dùng chat web, không cần API key hay trả phí API.** App thao tác trên ChatGPT Web hoặc Gemini Web bằng tài khoản web hiện có của bạn. Nếu quyền truy cập và hạn mức web hiện có đủ, không phát sinh thêm phí. Hạn mức tải ảnh, nhắn tin và tạo ảnh của tài khoản web vẫn áp dụng.
+- **Tự động dịch từ trang đầu đến trang cuối.** Khi bật tự chạy lô kế tiếp, app lần lượt chép, dịch, tạo và lưu ảnh tiếng Việt. Tiến trình được lưu để chạy tiếp khi bị gián đoạn, không phải làm tay từng trang. Nếu cần đăng nhập lại hoặc hết hạn mức, app có thể phải tạm dừng.
+- **Bản dịch gần bố cục sách gốc.** Kết quả vẫn theo từng trang, hướng tới giữ cách trình bày, công thức, bảng và hình minh họa. Mức độ giống tùy chất lượng ảnh nguồn và kết quả AI; nên soát lại trước khi ghép PDF.
+
 ![Giao diện Batch-WebAI-translator: bốn phiên sách, cấu hình, nhật ký và tiến độ lô](docs/images/batch-webai-translator.webp)
 
 *Giao diện hiện tại trên `main`, hiển thị bằng dữ liệu mẫu. Thanh bên theo dõi từng sách; cụm Thao tác ở dưới điều khiển sách đang chọn.*
@@ -231,6 +237,12 @@ System Settings > Privacy & Security > Files and Folders
 ---
 
 ## English
+
+### What makes it different
+
+- **Uses web chat, with no API key or metered API charges.** The app works through ChatGPT Web or Gemini Web using your existing account. If your current web access and limits are enough, there is no additional service cost. Web upload, messaging, and image-generation limits still apply.
+- **Automates translation from the first page to the last.** With automatic batch chaining enabled, the app transcribes, translates, generates, and saves Vietnamese page images. It saves progress so you can resume after interruptions instead of processing each page by hand. Account sign-in or usage limits can still pause a run.
+- **Keeps the translated book close to the original layout.** Page-by-page output aims to retain the original formatting, formulas, tables, and illustrations. Fidelity varies with the source and AI output, so review the pages before assembling the PDF.
 
 ![English interface of Batch-WebAI-translator showing four book workflows, settings, process log, and batch progress](docs/images/batch-webai-translator-en.webp)
 
