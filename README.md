@@ -232,6 +232,10 @@ System Settings > Privacy & Security > Files and Folders
 
 ## English
 
+![English interface of Batch-WebAI-translator showing four book workflows, settings, process log, and batch progress](docs/images/batch-webai-translator-en.webp)
+
+*English interface shown with sample data. Raw worker and provider log messages remain in their original language for troubleshooting.*
+
 Desktop app for batch-processing book/comic images with ChatGPT or Google Gemini: upload an image, ask AI to transcribe it verbatim, translate the copied text, generate a localized image, download the result, and keep progress so the batch can continue or retry later.
 
 > This is a personal automation tool, not an official OpenAI/ChatGPT or Google Gemini product. Users are responsible for making sure they have the rights to process, translate, recreate, store, and distribute any content they use with the app.
@@ -240,7 +244,7 @@ For architecture, data, operations, packaging, and the distinction between relea
 
 ## Quick Start
 
-Download the full Windows portable ZIP from [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) or [run from source](#run-from-source). Choose a book tab, provider, and separate source/output folders, then save and run. Check the batch counter and the folder counter separately: a finished batch does not prove all pages are present. For PDF preparation and final assembly with the separate Vung PDF Tools app, see the [book translation skill (Vietnamese)](.agents/skills/dich-sach/SKILL.md).
+Download the full Windows portable ZIP from [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) or [run from source](#run-from-source). Choose **English** under **Language** in the lower-left sidebar. Then select a book tab, provider, and separate source/output folders, save, and run. Check the batch counter and the folder counter separately: a finished batch does not prove all pages are present. For PDF preparation and final assembly with the separate Vung PDF Tools app, see the [book translation skill (Vietnamese)](.agents/skills/dich-sach/SKILL.md).
 
 ## Features
 
