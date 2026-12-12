@@ -16,6 +16,12 @@
 
 > Dự án này là công cụ tự động hóa cá nhân, không phải sản phẩm chính thức của OpenAI/ChatGPT hay Google Gemini. Người dùng chịu trách nhiệm đảm bảo họ có quyền xử lý, dịch, tạo lại, lưu trữ và phân phối nội dung được đưa vào app.
 
+### Video minh họa
+
+![GIF mô phỏng quy trình dịch sách: tách PDF gốc thành ảnh, chọn sách, tự động chép, dịch và tạo ảnh, soát đủ trang, rồi ghép PDF tiếng Việt](docs/images/book-translation-workflow.gif)
+
+*GIF 17 giây, dùng giao diện thật với dữ liệu mẫu và thời gian rút gọn. Bước tách và ghép PDF dùng Vung PDF Tools, là app riêng.*
+
 ## Bắt đầu nhanh
 
 1. Tải bản Windows portable từ [GitHub Releases](https://github.com/HoangVung/Free-of-Charges-Books-Translator/releases) hoặc [chạy từ source](#chạy-từ-source). Giải nén cả thư mục portable, không tách riêng `.exe`.
@@ -253,6 +259,8 @@ Desktop app for batch-processing book/comic images with ChatGPT or Google Gemini
 > This is a personal automation tool, not an official OpenAI/ChatGPT or Google Gemini product. Users are responsible for making sure they have the rights to process, translate, recreate, store, and distribute any content they use with the app.
 
 For architecture, data, operations, packaging, and the distinction between released and experimental behavior, see the [shared system specification (Vietnamese)](docs/SYSTEM_SPEC.vi.md). AI agents should start with [AGENTS.md](AGENTS.md).
+
+[Watch the 17-second workflow demo](#video-minh-họa) (Vietnamese captions, sample data), from the source PDF to the translated PDF.
 
 ## Quick Start
 
