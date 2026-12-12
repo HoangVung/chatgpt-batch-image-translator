@@ -1,4 +1,4 @@
-"""Unit tests for Batch-WebAI-translator branding and legacy storage fallback."""
+"""Unit tests for Free-of-Charges-Books-Translator branding and legacy storage fallback."""
 from __future__ import annotations
 
 import os
@@ -54,9 +54,9 @@ class _FakeSessionManager:
 
 
 class AppBrandingTests(unittest.TestCase):
-    def test_web_text_app_title_uses_batch_webai_translator(self):
-        self.assertEqual(WEB_TEXT["vi"]["app_title"], "Batch-WebAI-translator")
-        self.assertEqual(WEB_TEXT["en"]["app_title"], "Batch-WebAI-translator")
+    def test_web_text_app_title_uses_free_of_charges_books_translator(self):
+        self.assertEqual(WEB_TEXT["vi"]["app_title"], "Free-of-Charges-Books-Translator")
+        self.assertEqual(WEB_TEXT["en"]["app_title"], "Free-of-Charges-Books-Translator")
 
     def test_service_selector_label_explains_chatgpt_and_gemini_web(self):
         expected_vi = "Dịch vụ (Bấm để chọn ChatGPT Web hoặc Gemini Web)"
@@ -67,10 +67,10 @@ class AppBrandingTests(unittest.TestCase):
         self.assertEqual(app_namespace["TEXT"]["vi"]["service"], expected_vi)
         self.assertEqual(app_namespace["TEXT"]["en"]["service"], expected_en)
 
-    def test_index_html_uses_batch_webai_translator(self):
+    def test_index_html_uses_free_of_charges_books_translator(self):
         html = (PROJECT_ROOT / "ui" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("<title>Batch-WebAI-translator</title>", html)
-        self.assertIn('id="window-title">Batch-WebAI-translator<', html)
+        self.assertIn("<title>Free-of-Charges-Books-Translator</title>", html)
+        self.assertIn('id="window-title">Free-of-Charges-Books-Translator<', html)
         self.assertIn('data-i18n="service">Service (Click to choose ChatGPT Web or Gemini Web)<', html)
         self.assertNotIn("ChatGPT Batch Translator", html)
         self.assertNotIn("Batch Image Translator", html)
@@ -78,7 +78,7 @@ class AppBrandingTests(unittest.TestCase):
     def test_windows_app_user_model_id(self):
         self.assertEqual(WINDOWS_APP_USER_MODEL_ID, "BatchWebAI.Translator")
 
-    def test_webview_create_window_receives_batch_webai_translator_title(self):
+    def test_webview_create_window_receives_free_of_charges_books_translator_title(self):
         window = SimpleNamespace(
             events=SimpleNamespace(
                 initialized=_EventHook(),
@@ -103,16 +103,16 @@ class AppBrandingTests(unittest.TestCase):
             webview_app.run_webview()
 
         self.assertGreaterEqual(len(captured_args), 1)
-        self.assertEqual(captured_args[0], "Batch-WebAI-translator")
+        self.assertEqual(captured_args[0], "Free-of-Charges-Books-Translator")
 
-    def test_build_scripts_use_batch_webai_translator(self):
+    def test_build_scripts_use_free_of_charges_books_translator(self):
         portable_ps1 = (PROJECT_ROOT / "build_portable.ps1").read_text(encoding="utf-8")
         web_ps1 = (PROJECT_ROOT / "build_web_portable.ps1").read_text(encoding="utf-8")
         macos_sh = (PROJECT_ROOT / "build_macos.sh").read_text(encoding="utf-8")
 
-        self.assertIn('$AppName = "Batch-WebAI-translator"', portable_ps1)
-        self.assertIn('$AppName = "Batch-WebAI-translator Web"', web_ps1)
-        self.assertIn('APP_NAME="Batch-WebAI-translator"', macos_sh)
+        self.assertIn('$AppName = "Free-of-Charges-Books-Translator"', portable_ps1)
+        self.assertIn('$AppName = "Free-of-Charges-Books-Translator Web"', web_ps1)
+        self.assertIn('APP_NAME="Free-of-Charges-Books-Translator"', macos_sh)
         for content in (portable_ps1, web_ps1, macos_sh):
             self.assertNotIn("ChatGPT Batch Translator", content)
 

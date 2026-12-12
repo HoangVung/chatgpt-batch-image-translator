@@ -1,7 +1,7 @@
 param([switch]$SkipBrowserInstall)
 
 $ErrorActionPreference = "Stop"
-$AppName = "Batch-WebAI-translator Web"
+$AppName = "Free-of-Charges-Books-Translator Web"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $DistApp = Join-Path $Root "dist\$AppName"
 $WorkPath = Join-Path $Root "build\web"
