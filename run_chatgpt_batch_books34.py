@@ -13,6 +13,7 @@ from io import BytesIO
 from pathlib import Path
 from datetime import datetime
 from PIL import Image
+from blank_source import BLANK_SOURCE_SAVED, TRANSCRIPTION_PROMPT, save_blank_source_as_png
 from playwright.sync_api import sync_playwright
 from progress_utils import FAILED_STATUSES, read_latest_progress
 from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot, stop_on_unusual_activity
@@ -204,7 +205,7 @@ MAX_RETRY_IMAGE = 3
 IMAGE_WAIT_TIMEOUT = 1800
 SEND_VERIFY_TIMEOUT = 45
 
-PROMPT_CHEP_LAI = "chép lại nguyên văn"
+PROMPT_CHEP_LAI = TRANSCRIPTION_PROMPT
 PROMPT_DICH = "dịch bản chép lại"
 PROMPT_TAO_ANH = "Tạo ảnh với bản dịch"
 
@@ -1968,6 +1969,11 @@ def process_one(page, image_indices, img):
 
     print(f"\n--- {index}: {img.name} → {save_name} ---")
 
+    if save_blank_source_as_png(img, save_path):
+        write_progress(index, img.name, save_name, "done", BLANK_SOURCE_SAVED)
+        print("Trang trắng: đã lưu PNG gốc, không gửi prompt.")
+        return BLANK_SOURCE_SAVED
+
     evidence_session = None
     if SERVICE == "chatgpt" and os.environ.get("BATCH_TRANSLATION_EVIDENCE_DIR"):
         try:
@@ -2138,8 +2144,8 @@ def main():
                         try:
                             index = image_indices[img]
                             save_name = get_output_name(img)
-                            process_one(page, image_indices, img)
-                            if SERVICE == "chatgpt":
+                            result = process_one(page, image_indices, img)
+                            if SERVICE == "chatgpt" and result != BLANK_SOURCE_SAVED:
                                 emit_account_event(
                                     "account_image_created",
                                     account_id=current_account["id"],

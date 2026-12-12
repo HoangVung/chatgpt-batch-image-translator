@@ -6,6 +6,7 @@ import pytest
 from PIL import Image,ImageDraw
 from layout_alignment import (recover_source,align_math,link_blocks,region_candidates,apply_reviews,padded_crops,math_key,build_alignment)
 from translation_evidence import file_hash
+from blank_source import LEGACY_TRANSCRIPTION_PROMPT, TRANSCRIPTION_PROMPT
 
 ROOT=Path(__file__).resolve().parents[1]
 CAPTURE=ROOT/'output/task2g-live-resume-20261010-192802/capture/capture-50a0ac2d28e3424c9f8a40befdcab1c1/translation-attempt-1.json'
@@ -39,6 +40,17 @@ def test_repeated_formula_remains_ambiguous():
 @pytest.mark.parametrize('tex,target',[(r'\triangle ABC','ABC'),(r'\odot O','(O)')])
 def test_missing_math_operator_is_unmatched(tex,target):
     assert not align_math(rows(tex),rows(target))['links']
+
+
+@pytest.mark.parametrize("prompt", [LEGACY_TRANSCRIPTION_PROMPT, TRANSCRIPTION_PROMPT])
+def test_recovers_source_for_both_transcription_prompts(prompt):
+    messages = [
+        {"role": "user", "text": prompt},
+        {"id": "copy", "role": "assistant", "text": "\u539f\u6587", "html": "<p>\u539f\u6587</p>"},
+    ]
+    snapshot = {"messages": messages, "conversation_url": "fixture-conversation"}
+    capture = {"source_sha256": "a"*64, "capture_audit": {"before": snapshot, "after": copy.deepcopy(snapshot)}}
+    assert recover_source(capture, "a"*64)["status"] == "ALIGNED_CANDIDATE"
 
 
 def test_missing_source_text_fallback():

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 from PIL import Image, ImageDraw
+from blank_source import LEGACY_TRANSCRIPTION_PROMPT, TRANSCRIPTION_PROMPT
 from layout_rebuilder import build_content, STATUS
 from layout_source_anchored import inventory, build as build_pilot
 from translation_evidence import structured_math, file_hash, digest
@@ -25,7 +26,7 @@ def recover_source(capture,expected_source_sha256):
     messages=before.get('messages',[]);candidates=[]
     for i,m in enumerate(messages):
         if (i and m.get('role')=='assistant' and messages[i-1].get('role')=='user'
-                and messages[i-1].get('text')=='chép lại nguyên văn'
+                and messages[i-1].get('text') in (LEGACY_TRANSCRIPTION_PROMPT, TRANSCRIPTION_PROMPT)
                 and isinstance(m.get('html'),str) and re.search(r'[\u4e00-\u9fff]',m.get('text') or '')):
             candidates.append((i,m))
     if len(candidates)!=1:
