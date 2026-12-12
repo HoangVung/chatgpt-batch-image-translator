@@ -69,6 +69,9 @@ def test_real_ocr_grounding_and_historical_source_hash():
     from pathlib import Path
     from layout_source_bbox import file_sha256
     root=Path(__file__).resolve().parents[1]
+    if not (root/'output/task3f-page114-20261011-ocr/source-bboxes.json').is_file():
+        import pytest
+        pytest.skip('Requires historical OCR evidence for page 114')
     data=json.loads((root/'output/task3f-page114-20261011-ocr/source-bboxes.json').read_text(encoding='utf-8'))
     saved=json.loads((root/'output/task3d-page114-20261011-final/alignment-dataset.json').read_text(encoding='utf-8'))
     assert len(data['boxes'])==91

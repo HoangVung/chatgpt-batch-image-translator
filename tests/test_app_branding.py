@@ -114,6 +114,10 @@ class AppBrandingTests(unittest.TestCase):
         self.assertIn('$AppName = "Free-of-Charges-Books-Translator Web"', web_ps1)
         self.assertIn('APP_NAME="Free-of-Charges-Books-Translator"', macos_sh)
         for content in (portable_ps1, web_ps1, macos_sh):
+            self.assertIn("--distpath", content)
+            self.assertIn("--workpath", content)
+            self.assertNotIn("Remove-Item", content)
+            self.assertNotIn("rm -rf", content)
             self.assertNotIn("ChatGPT Batch Translator", content)
 
     def test_macos_get_data_dir_with_legacy_fallback(self):

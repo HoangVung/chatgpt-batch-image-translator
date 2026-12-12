@@ -254,6 +254,12 @@ class ImageResultTests(unittest.TestCase):
                     ])
 
     def test_late_image_is_used_without_sending_a_second_generation_prompt(self):
+        import run_chatgpt_batch_books34
+        for worker in (self.worker, run_chatgpt_batch_books34):
+            with self.subTest(worker=worker.__name__), patch.object(self, "worker", worker):
+                self.check_late_image()
+
+    def check_late_image(self):
         generated, old = image_url(), image_url(size=(100, 100))
         now = [0]
         arrived = [False]

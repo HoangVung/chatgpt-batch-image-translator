@@ -63,7 +63,7 @@ def test_api_rejects_duplicate_job_and_batch_launch(tmp_path):
     api._reflow_lock.acquire()
     try:
         assert api.full_reflow_saved()["ok"] is False
-        with pytest.raises(RuntimeError, match="Full Reflow"):
+        with pytest.raises(RuntimeError, match="Full Reflow|Đợi dàn trang hoàn tất"):
             api._start("main")
     finally:
         api._reflow_lock.release()

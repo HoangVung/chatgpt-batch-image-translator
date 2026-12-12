@@ -94,6 +94,13 @@ Phân biệt ba lớp để không nâng một kết quả thử nghiệm thành
 - **Chẩn đoán:** báo đúng máy, SHA/runtime, sách, provider, bước, ảnh nguồn và mốc cuối có bằng chứng. Dùng log, checkpoint, màn hình và file thật phối hợp; báo đúng phần chưa kiểm chứng. Quy trình giữ dữ liệu riêng: [SECURITY.md](../SECURITY.md).
 - **Khi thay đổi hệ thống:** cập nhật đặc tả và test liên quan cùng thay đổi code. [Bản đồ kiểm thử](VERIFICATION_GUIDE.vi.md) phục vụ xác minh, không thay thế đặc tả sản phẩm này.
 
+### Thay đổi sau rà soát 12/12/2026
+
+- Các lệnh đóng gói ghi vào thư mục riêng theo từng lần build. Đường dẫn chính xác xuất hiện ở cuối nhật ký. Không phân phối bản đã đăng nhập.
+- Chế độ so sánh nguồn tùy chọn trong bản Python dùng `requirements-layout.txt`. Bản Windows chuẩn loại NumPy. Nếu thiếu thư viện, app thông báo giới hạn và giữ ảnh dịch. Bật kiểm tra ảnh không tự thu thập văn bản cho Full Reflow.
+- Nhật ký hiển thị giới hạn các dòng gần nhất. Sao chép và xuất từ WebView vẫn dùng toàn bộ lịch sử cho đến khi xóa log. Phần cũ nằm trong tệp tạm của phiên làm việc.
+- Quy tắc dừng sau thao tác gửi chưa xác nhận và đối chiếu ảnh cũ được mô tả trong [JOB_COMPLETION.md](../JOB_COMPLETION.md).
+
 ## 8. Phân biệt phiên bản và tài liệu lịch sử
 
 - **Baseline `c676713`:** tài liệu Gemini trong README mô tả tự chọn Neon; code baseline còn đường chọn mô hình. Không mô tả việc bỏ Neon như tính năng đã phát hành trên baseline.

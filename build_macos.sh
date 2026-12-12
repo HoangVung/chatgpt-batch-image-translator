@@ -3,7 +3,10 @@ set -euo pipefail
 
 APP_NAME="Free-of-Charges-Books-Translator"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DIST_APP="$ROOT/dist/$APP_NAME.app"
+mkdir -p "$ROOT/dist" "$ROOT/build"
+RELEASE="$(mktemp -d "$ROOT/dist/release-XXXXXXXX")"
+WORK="$(mktemp -d "$ROOT/build/work-XXXXXXXX")"
+DIST_APP="$RELEASE/$APP_NAME.app"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 cd "$ROOT"
@@ -13,10 +16,8 @@ cd "$ROOT"
 "$PYTHON_BIN" -m pip install --upgrade pip
 "$PYTHON_BIN" -m pip install -r requirements.txt
 
-rm -rf "$ROOT/build" "$DIST_APP"
-
 "$PYTHON_BIN" -m PyInstaller \
-  --noconfirm \
+  --distpath "$RELEASE" --workpath "$WORK" --specpath "$WORK" \
   --clean \
   --onedir \
   --windowed \

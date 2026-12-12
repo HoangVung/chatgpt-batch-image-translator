@@ -133,3 +133,29 @@ def test_no_production_dependencies():
     tree=ast.parse((ROOT/'layout_rebuilder.py').read_text(encoding='utf-8-sig'))
     names=[n.module or '' for n in ast.walk(tree) if isinstance(n,ast.ImportFrom)]
     assert not any(n.startswith(('desktop','run_chatgpt','books34')) for n in names)
+
+
+def test_ignore_ui_subtrees_without_changing_original():
+    raw = '<p>Bài 1<button>Copy</button><span hidden>Hide</span><i class="sr-only">Help</i></p>'
+    item = candidate(raw)
+    markup, _, structure = build_content(item)
+    assert markup == "<p>Bài 1</p>" and item["html"] == raw
+    assert "".join(n["text"] for n in structure["nodes"]) == "Bài 1"
+
+
+def test_literal_formula_export(browser, tmp_path, monkeypatch):
+    import layout_full_reflow as reflow
+    from PIL import Image
+    image = tmp_path / "image.png"
+    Image.new("RGB", (100, 150)).save(image)
+    ref = {"path": str(image), "sha256": file_hash(image)}
+    data = {"source_image": ref, "translated_image": ref, "dataset_sha256": "fixture"}
+    c = {"html": '<p>Bài 1 <span data-tex="x^2"></span></p>',
+         "formulas": [{"representation": "data-tex", "raw": "x^2"}]}
+    monkeypatch.setattr(reflow, "load_saved_dataset", lambda _: (data, c))
+    page = browser.new_page(offline=True)
+    report = reflow.render_saved_dataset(page, image, tmp_path / "out")
+    assert report["layout_status"] == "REVIEW_REQUIRED"
+    assert page.locator(".formula code").all_text_contents() == ["x^2"]
+    assert not report["eligible_for_final_page"]
+    page.close()

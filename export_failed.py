@@ -1,6 +1,5 @@
 import os
 import csv
-from pathlib import Path
 from progress_utils import latest_failed_rows
 
 DOWNLOAD_FOLDER = os.getenv("DOWNLOAD_FOLDER", r"D:\images_vn")

@@ -1604,3 +1604,28 @@ body.windows-webview .ambient { display: none; }
 }
 .workflow-quota-confirmation { display: block; }
 .workflow-quota-row.estimate-due { color: var(--text-secondary); }
+
+/* Keep the active book and its stop control together during long jobs. */
+#run-strip {
+  position: sticky;
+  top: max(0px, calc(var(--workspace-scroll-offset, 38px) - 12px));
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 12px;
+  color: var(--text-primary);
+  background: linear-gradient(var(--bg-panel-strong), var(--bg-panel-strong)), var(--bg-app);
+  border-bottom: 1px solid var(--divider);
+}
+#strip-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#run-strip strong, #strip-stop { flex: none; }
+#save-feedback { color: var(--text-secondary); font-size: 12px; }
+html:has(.is-running) { scroll-padding-top: calc(var(--workspace-scroll-offset, 38px) + 52px); }
+@media (min-width: 761px) {
+  .is-running .sidebar {
+    top: calc(var(--workspace-scroll-offset, 38px) + 48px);
+    height: calc(100vh - var(--workspace-scroll-offset, 38px) - 68px);
+  }
+}

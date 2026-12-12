@@ -4,7 +4,6 @@ import base64
 import hashlib
 import json
 import uuid
-from pathlib import Path
 
 from batch_delays import DELAY_DEFAULTS
 from desktop.runtime import make_default_settings, save_settings

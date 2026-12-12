@@ -11,6 +11,8 @@ import re
 import subprocess
 import sys
 import threading
+from collections import deque
+from copy import deepcopy
 import time
 import uuid
 from dataclasses import asdict
@@ -106,7 +108,7 @@ class WebApi:
         self.renderer = "initializing"
         self.status = {"key": "ready", "params": {}}
         self.sequence = 0
-        self.sent_events: list[dict[str, Any]] = []
+        self.sent_events = deque(maxlen=256)
         self._reflow_lock = threading.Lock()
         self._event_lock = threading.Lock()
         self._dispatch_lock = self.controller._lock
@@ -239,7 +241,7 @@ class WebApi:
         elif kind == "auto_next_cancelled" and data.get("active") and data.get("announce"):
             self._set_status("auto_cancelled")
         elif kind == "auto_next_start_requested":
-            if not self._closed:
+            if not self._closed and event.timer_token == self.controller.state.auto_next_token:
                 self._start(data.get("mode", "main"), auto_started=True)
         elif kind == "auto_recovery":
             self._append_log("\n" + self._text(data["reason"]) + "\n")
@@ -320,7 +322,9 @@ class WebApi:
         outcome = data.get("outcome")
         exit_code = data.get("exit_code", "")
         job = data.get("job") or {}
-        if outcome == "login":
+        if outcome == "stopped":
+            self._set_status("error_detail", error=job.get("stop_reason", ""))
+        elif outcome == "login":
             self._set_status("login_ready" if exit_code == 0 else "process_done")
         elif outcome == "complete":
             self._set_status("complete_outcome", done=job.get("done", 0), total=job.get("total", 0))
@@ -446,7 +450,13 @@ class WebApi:
             return failure(exc)
 
     def get_platform_capabilities(self) -> dict[str, Any]:
+        from importlib.util import find_spec
+        try:
+            source_qc = all(find_spec(module) is not None for module in ("cv2", "numpy"))
+        except (ImportError, ValueError):
+            source_qc = False
         return success({
+            "source_qc_modules_present": source_qc,
             "platform": "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux"),
             "webview_backend": self.renderer,
             "supports_vibrancy": sys.platform == "darwin",
@@ -464,9 +474,9 @@ class WebApi:
                 updated.get(key) != previous.get(key)
                 for key in RUN_CONFIGURATION_KEYS
             )
-            self.settings = updated
             if settings_changed:
-                write_settings(self.settings_path, self.settings)
+                write_settings(self.settings_path, updated)
+            self.settings = updated
             if run_configuration_changed:
                 self.controller.mark_run_configuration_changed()
             self._configure_controller()
@@ -661,7 +671,9 @@ class WebApi:
         })
 
     def select_account(self, account_id: Any) -> dict[str, Any]:
+        previous = self.settings
         try:
+            self.settings = deepcopy(previous)
             self._require_idle()
             account = self._find_account(account_id)
             self.settings[self._active_key] = account["id"]
@@ -669,10 +681,13 @@ class WebApi:
             self._settings_changed()
             return self.list_accounts()
         except Exception as exc:
+            self.settings = previous
             return failure(exc)
 
     def add_account(self, name: Any) -> dict[str, Any]:
+        previous = self.settings
         try:
+            self.settings = deepcopy(previous)
             self._require_idle()
             name = self._validate_account_name(name)
             accounts = self._accounts()
@@ -692,10 +707,13 @@ class WebApi:
             self._settings_changed()
             return self.list_accounts()
         except Exception as exc:
+            self.settings = previous
             return failure(exc)
 
     def rename_account(self, account_id: Any, name: Any) -> dict[str, Any]:
+        previous = self.settings
         try:
+            self.settings = deepcopy(previous)
             self._require_idle()
             account = self._find_account(account_id)
             name = self._validate_account_name(name)
@@ -705,10 +723,13 @@ class WebApi:
             self._settings_changed()
             return self.list_accounts()
         except Exception as exc:
+            self.settings = previous
             return failure(exc)
 
     def remove_account(self, account_id: Any) -> dict[str, Any]:
+        previous = self.settings
         try:
+            self.settings = deepcopy(previous)
             self._require_idle()
             accounts = self._accounts()
             if len(accounts) < 2:
@@ -729,6 +750,7 @@ class WebApi:
             self._settings_changed()
             return self.list_accounts()
         except Exception as exc:
+            self.settings = previous
             return failure(exc)
 
     def login_account(self, account_id: Any) -> dict[str, Any]:
@@ -761,7 +783,9 @@ class WebApi:
             raise RuntimeError("stop the current batch before changing accounts")
 
     def _settings_changed(self) -> None:
+        from desktop.runtime import validate_profiles
         self._accounts()
+        validate_profiles(self.settings)
         write_settings(self.settings_path, self.settings)
         self.controller.mark_run_configuration_changed()
         self._configure_controller()
@@ -772,10 +796,12 @@ class WebApi:
             account = self._find_account(account_id)
         except ValueError:
             return
-        self.settings[self._active_key] = account["id"]
-        self.settings["profile_dir"] = account["profile_dir"]
-        self._accounts()
-        write_settings(self.settings_path, self.settings)
+        updated = deepcopy(self.settings)
+        updated[self._active_key] = account["id"]
+        updated["profile_dir"] = account["profile_dir"]
+        normalize_chatgpt_accounts(updated, self.data_dir)
+        write_settings(self.settings_path, updated)
+        self.settings = updated
 
     def set_language(self, code: Any) -> dict[str, Any]:
         return self.save_settings({"language": code})
@@ -880,7 +906,7 @@ class WebApi:
 
     def copy_log(self) -> dict[str, Any]:
         try:
-            text = "".join(self.controller.log_history)
+            text = self.controller.full_log()
             if not text.strip():
                 raise ValueError("log is empty")
             self._copy_text(text)
@@ -944,7 +970,7 @@ class WebApi:
         try:
             if not str(self.settings.get("download_folder", "")).strip():
                 raise ValueError(self._text("output_folder_required"))
-            text = "".join(self.controller.log_history)
+            text = self.controller.full_log()
             if not text.strip():
                 raise ValueError("log is empty")
             path = Path(str(self.settings.get("download_folder", ""))) / "process_log.txt"
@@ -956,6 +982,8 @@ class WebApi:
 
     def clear_log(self) -> dict[str, Any]:
         try:
+            with self._event_lock:
+                self.sent_events.clear()
             self.controller.clear_log()
             self._dispatch_once()
             return success({"cleared": True})

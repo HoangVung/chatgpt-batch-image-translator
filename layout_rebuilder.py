@@ -6,14 +6,13 @@ reconstructed from text. Rendering success is not semantic verification.
 from __future__ import annotations
 import argparse
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from html import escape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import shutil
 from PIL import Image
-from translation_evidence import audit_fallback, digest, file_hash, structured_math
+from translation_evidence import audit_fallback, digest, file_hash, presentation_only, structured_math
 
 STATUS = 'EXPERIMENTAL_UNVERIFIED'
 
@@ -107,6 +106,7 @@ def build_content(candidate):
     maths=[n for n in structure['nodes'] if n['kind']=='math'];rows=[]
     def emit(n):
         if isinstance(n,str):return escape(n)
+        if presentation_only(n):return ""
         if math_root(n):
             i=len(rows);saved=maths[i];ml=[x for x in n.walk() if x.tag=='math']
             display=bool([x for x in n.walk() if 'katex-display' in x.attrs.get('class','').split()]) or bool(ml and ml[0].attrs.get('display')=='block')

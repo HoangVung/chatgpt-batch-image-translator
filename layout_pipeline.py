@@ -96,7 +96,7 @@ def _check_page(source, generated, profile, metadata):
     return check_layout(source, generated, profile)
 
 
-def _source_visuals(report, directory, snapshot, qc):
+def _source_visuals(report, directory, snapshot, qc, max_pixels):
     """Compare contained images with uniform per-image scaling; never warp pixels."""
     cell_width, cell_height = 640, 900
     gap, top, bottom = 24, 42, 94
@@ -113,6 +113,8 @@ def _source_visuals(report, directory, snapshot, qc):
             continue
         try:
             with Image.open(path) as raw:
+                if raw.width * raw.height > max_pixels:
+                    raise ValueError("Preview exceeds pixel limit")
                 rgba = raw.convert("RGBA")
                 paper = Image.new("RGBA", raw.size, "white")
                 paper.alpha_composite(rgba)
@@ -278,7 +280,11 @@ def process_page(source, generated, profile: LayoutProfile, *, logger=print, met
             if qc.get("metrics", {}).get("generated"):
                 report["annotation"] = _annotate(snapshot, directory, qc)
         if profile.source_aware_enabled and profile.qc_enabled:
-            report.update(_source_visuals(report, directory, snapshot, qc))
+            metrics = qc.get("metrics", {})
+            if metrics.get("source") and metrics.get("generated"):
+                report.update(_source_visuals(report, directory, snapshot, qc, profile.max_pixels))
+            else:
+                report["preview_unavailable"] = "QC did not validate both images"
         report["processing_status"] = "COMPLETED"
         if report["normalization"]["status"] == "ERROR":
             report["processing_status"] = "ERROR"

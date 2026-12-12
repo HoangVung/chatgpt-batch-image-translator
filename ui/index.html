@@ -30,6 +30,11 @@
       <span id="status" class="status-pill" hidden aria-hidden="true" style="display:none"><span class="status-dot" aria-hidden="true"></span><span class="status-copy">Connecting…</span></span>
     </header>
 
+    <div id="run-strip" class="hidden">
+      <strong id="strip-book"></strong>
+      <span id="strip-state" role="status"></span>
+      <button id="strip-stop" type="button" class="button danger compact" data-i18n="stop">Stop</button>
+    </div>
     <div class="shell">
       <aside class="glass sidebar">
         <div class="brand">
@@ -63,7 +68,7 @@
 
         <div id="workflow-panel" class="content-grid" role="tabpanel">
           <section id="configuration-card" class="glass card configuration-card">
-            <div class="section-title"><div><p class="section-kicker" data-i18n="workspace">Workspace</p><h2 data-i18n="configuration">Configuration</h2></div><button id="save" class="button primary compact" type="button" data-i18n="save">Save settings</button></div>
+            <div class="section-title"><div><p class="section-kicker" data-i18n="workspace">Workspace</p><h2 data-i18n="configuration">Configuration</h2></div><span id="save-feedback" role="status" aria-live="polite"></span><button id="save" class="button primary compact" type="button" data-i18n="save">Save settings</button></div>
 
             <div class="form-grid">
               <label class="field"><span data-i18n="service">Service (Click to choose ChatGPT Web or Gemini Web)</span><select id="service"><option value="chatgpt">ChatGPT</option><option value="gemini">Google Gemini</option></select></label>
@@ -87,6 +92,7 @@
             <div id="layout-settings" class="layout-settings">
               <label class="toggle-row"><input id="layout-consistency" type="checkbox" aria-describedby="layout-hint" /><span class="toggle" aria-hidden="true"></span><span data-i18n="layout_consistency">Book page consistency</span></label>
               <p id="layout-hint" class="layout-hint" data-i18n="layout_hint">Check and safely normalize downloaded pages. Keep original images.</p>
+              <p id="source-qc-missing" class="layout-hint hidden" role="status" data-i18n="source_qc_missing"></p>
               <button id="full-reflow-saved" type="button" data-i18n="full_reflow_saved">Reflow saved translations</button>
               <p class="layout-hint" data-i18n="full_reflow_hint">Choose a saved translation data folder. Export to a new folder under the current output path.</p>
               <p id="full-reflow-status" class="layout-hint" role="status" aria-live="polite"></p>

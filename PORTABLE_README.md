@@ -11,7 +11,7 @@ build_portable.bat
 Sau khi build xong, app nam tai:
 
 ```text
-dist\Free-of-Charges-Books-Translator\
+dist\<build-id>\Free-of-Charges-Books-Translator\
 ```
 
 Nen gui ca thu muc `Free-of-Charges-Books-Translator` cho nguoi dung, khong chi gui rieng file `.exe`.

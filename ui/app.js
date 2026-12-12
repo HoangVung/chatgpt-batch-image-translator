@@ -123,7 +123,9 @@ function renderTabs() {
     const settings = {...target.settings, ...target.draft};
     const currentAccount = (settings[`${settings.service}_accounts`] || []).find(item => item.id === settings[`active_${settings.service}_account_id`]);
     const lastAttemptedAccount = c.last_attempted_account;
-    const accountLabel = (settings.service === "gemini" ? "Google Gemini · " : "") + t("tab_account", {name: currentAccount?.name || "—"});
+    const accountLabel = settings.service === "gemini"
+      ? `${currentAccount?.name || "—"} · Google Gemini`
+      : t("tab_account", {name: currentAccount?.name || "—"});
     const lastAccountLabel = lastAttemptedAccount && (settings[`${settings.service}_accounts`] || []).some(a => a.id === lastAttemptedAccount.id)
       ? t("tab_last_attempted_account", {name: lastAttemptedAccount.name}) : "";
     setText(button.querySelector(".workflow-status"), status);
@@ -275,6 +277,7 @@ function renderText() {
 }
 
 function renderSettings() {
+  $("#save-feedback").textContent = "";
   const settings = {...state.settings, ...state.draft};
   $("#service").value = settings.service;
   $("#batch-size").value = settings.batch_size;
@@ -349,6 +352,8 @@ async function save(showSavedStatus = false, target = state) {
   if (showSavedStatus && target === state) {
     const copy = $("#status .status-copy");
     if (copy) copy.textContent = t("saved");
+    clearError();
+    $("#save-feedback").textContent = t("saved");
   }
 }
 
@@ -383,6 +388,9 @@ function renderController() {
   $("#manual-banner").classList.toggle("hidden", !manual);
   setProperty($("#continue"), "disabled", !manual);
   setProperty($("#stop"), "disabled", !running && !autoNext);
+  $("#run-strip").classList.toggle("hidden", !running);
+  setText($("#strip-book"), $("#active-book").textContent);
+  setText($("#strip-state"), `${manual ? t("tab_attention") : t("status_running")} · ${done}/${total}`);
   $$('[data-mode]').forEach((button) => { setProperty(button, "disabled", running || launchPending); });
   ["account-select", "account-name", "account-add", "account-rename", "account-remove", "account-login"].forEach((id) => {
     setProperty($(`#${id}`), "disabled", running || launchPending);
@@ -418,7 +426,13 @@ window.batchTranslatorReceive = (message) => {
     const clear = message.type === "log_cleared";
     const text = clear ? "" : payload.text || "";
     target.controller.log_history = clear ? "" : (target.controller.log_history || "") + text;
-    updateLog(target, text, clear);
+    // Bound the rendered tail. Copy and export use the complete controller log.
+    if (target.controller.log_history.length > 1000000) {
+      target.controller.log_history = target.controller.log_history.slice(-800000);
+      updateLog(target, target.controller.log_history, true);
+    } else {
+      updateLog(target, text, clear);
+    }
     // Logs do not change controls, tabs, accounts, or progress.
     return;
   }
@@ -433,7 +447,10 @@ window.batchTranslatorReceive = (message) => {
   if (message.type === "manual_action_required") target.controller.manual_action_required = true;
   if (message.type === "continue_sent" || message.type === "process_completed") target.controller.manual_action_required = false;
   if (message.type === "batch_result") target.controller.current_batch_result = payload.result;
-  if (message.type === "status_changed") target.controller.status = payload;
+  if (message.type === "status_changed") {
+    target.controller.status = payload;
+    if (payload.key === "error_detail") showError(payload.params?.error || t("error"), target);
+  }
   if (message.type === "auto_next_scheduled") {
     target.controller.auto_next_active = true;
   }
@@ -485,6 +502,7 @@ async function initialize() {
     state = sessions.get(initial.active_session_id || "book-1");
     document.body.classList.toggle("windows-webview", initial.capabilities.platform === "windows");
     $("#backend").textContent = initial.capabilities.webview_backend;
+    $("#source-qc-missing").classList.toggle("hidden", initial.capabilities.source_qc_modules_present !== false);
     renderSession();
     bind();
     state.initialized = true;
@@ -563,6 +581,7 @@ function bind() {
       renderController();
     }
   }));
+  $("#strip-stop").addEventListener("click", () => $("#stop").click());
   Object.entries({stop: "stop_process", continue: "continue_manual_intervention", "cancel-auto": "cancel_auto_next",
     "run-now": "run_auto_next_now", "open-output": "open_output_folder", "copy-log": "copy_log", "export-log": "export_log", "clear-log": "clear_log"}).forEach(([id, method]) => {
     $(`#${id}`).addEventListener("click", async () => {
@@ -631,10 +650,12 @@ function bind() {
   });
   $("#account-login").addEventListener("click", async () => {
     const target = state;
+    if (target.launchPending || target.controller.running) return;
     const accountId = $("#account-select").value;
     target.launchPending = true;
     renderController();
     try {
+      await save(false, target);
       const data = await sessionApi(target, "login_account", accountId);
       acceptSnapshot(target, data.state);
     } catch (error) { showError(error, target); }

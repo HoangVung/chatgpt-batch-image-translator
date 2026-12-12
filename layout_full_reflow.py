@@ -50,6 +50,8 @@ def render_saved_dataset(page, dataset, output, profile=PROFILE):
     data, candidate = load_saved_dataset(dataset)
     content, rows, structure = build_content(candidate)
     expected_text = "".join(n["text"] for n in structure["nodes"] if n["kind"] == "text")
+    if not rows and candidate.get("text") is not None and candidate["text"] != expected_text:
+        raise ValueError("Saved clean text differs from reflow content")
     metrics, measurement = run_layout(page, content, profile,
                                       (profile.width, profile.height), calibrated_style=True)
     if metrics["content_text"] != expected_text:

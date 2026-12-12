@@ -68,8 +68,6 @@ from tkinter import font as tkfont
 
 from batch_delays import DELAY_DEFAULTS, read_delays
 from desktop_controller import (
-    ACCOUNT_EVENT_PREFIX,
-    BATCH_RESULT_PREFIX,
     DesktopController,
     Scheduler,
 )
@@ -147,14 +145,6 @@ DEFAULT_SETTINGS = {
     "language": "vi",
     "service": "chatgpt"
 }
-
-
-def copy_default_settings():
-    """Return settings with independent account metadata for each app instance."""
-    return {
-        **DEFAULT_SETTINGS,
-        "chatgpt_accounts": [dict(account) for account in DEFAULT_SETTINGS["chatgpt_accounts"]],
-    }
 
 
 LANGUAGE_OPTIONS = {
@@ -1184,6 +1174,8 @@ class ChatGPTBatchApp:
             data.update(self.delay_settings())
         except ValueError:
             pass
+        from desktop.runtime import apply_form_settings
+        data = apply_form_settings(data, {"profile_dir": profile_dir}, DATA_DIR)
         save_settings_file(SETTINGS_FILE, data)
         self.settings = data
 
@@ -2180,16 +2172,27 @@ class ChatGPTBatchApp:
             # behavior and simply cannot schedule an automatic main run.
             auto_next_delay = None
         self.controller.configure_auto_next(self.auto_next_is_enabled(), auto_next_delay)
-        launch = build_process_launch(
-            self.settings,
-            mode,
-            app_dir=APP_DIR,
-            executable=sys.executable,
-            frozen=bool(getattr(sys, "frozen", False)),
-        )
-        if not self.controller.start(mode, launch, auto_started=auto_started):
-            messagebox.showwarning(self.t("running_title"), self.t("running_message"))
-            return
+        from desktop.runtime import write_launch_snapshot, write_layout_launch_snapshot
+        snapshot = None
+        started = False
+        try:
+            if (mode != "login" and self.settings.get("service") == "chatgpt"
+                    and self.settings.get("layout_consistency_enabled")):
+                snapshot = write_launch_snapshot(self.settings, DATA_DIR / "run_configs")
+                write_layout_launch_snapshot(self.settings, snapshot)
+            launch = build_process_launch(
+                self.settings, mode, settings_file=snapshot, app_dir=APP_DIR,
+                executable=sys.executable, frozen=bool(getattr(sys, "frozen", False)),
+            )
+            started = self.controller.start(mode, launch, auto_started=auto_started)
+            if not started:
+                messagebox.showwarning(self.t("running_title"), self.t("running_message"))
+                return
+            self._layout_snapshot = snapshot
+        finally:
+            if not started and snapshot:
+                snapshot.with_suffix(".layout.json").unlink(missing_ok=True)
+                snapshot.unlink(missing_ok=True)
         self.render_controller_events()
 
     def poll_controller_events(self):
@@ -2245,6 +2248,11 @@ class ChatGPTBatchApp:
             self.force_btn.config(state="disabled")
             self.continue_btn.config(state="disabled")
         elif event_type == "process_completed":
+            snapshot = getattr(self, "_layout_snapshot", None)
+            if snapshot:
+                snapshot.with_suffix(".layout.json").unlink(missing_ok=True)
+                snapshot.unlink(missing_ok=True)
+                self._layout_snapshot = None
             self.start_btn.config(state="normal")
             self.retry_btn.config(state="normal")
             self.force_btn.config(state="normal")
@@ -2296,7 +2304,8 @@ class ChatGPTBatchApp:
         elif event_type == "auto_next_start_requested":
             # Rebuild the launch environment from the current presentation
             # state so a worker-side account switch carries into the next run.
-            self.start(data.get("mode", "main"), auto_started=True)
+            if event.timer_token == self.controller.state.auto_next_token:
+                self.start(data.get("mode", "main"), auto_started=True)
         elif event_type == "auto_recovery":
             self.log("\n" + self.t(data["reason"]) + "\n")
         elif event_type == "auto_next_recovered":
@@ -2342,7 +2351,9 @@ class ChatGPTBatchApp:
         outcome = data["outcome"]
         exit_code = data["exit_code"]
         job = data.get("job", {})
-        if outcome == "login":
+        if outcome == "stopped":
+            self.status_var.set(job.get("stop_reason") or self.t("process_done"))
+        elif outcome == "login":
             if exit_code == 0:
                 self.status_var.set(self.t("login_ready"))
                 self.log(f"\n{self.t('login_ready_log')}\n")
@@ -2370,10 +2381,6 @@ class ChatGPTBatchApp:
 
     def update_manual_button_from_log(self, text):
         self.controller._update_manual_state_from_log(text)
-        self.render_controller_events()
-
-    def update_progress_from_log(self, text):
-        self.controller._update_progress_from_log(text)
         self.render_controller_events()
 
     def send_continue(self):

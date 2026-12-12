@@ -78,6 +78,36 @@ class WorkflowFrontendTests(unittest.TestCase):
         self.page.close()
         self.assertEqual(self.errors, [])
 
+    def test_login_saves_service_before_launch_across_tab_switch(self):
+        page = self.page
+        page.locator("#service").select_option("gemini")
+        page.locator("#save").click()
+        page.wait_for_function("calls.some(c=>c[0]==='save_settings' && c[2].service==='gemini')")
+        page.locator("#service").select_option("chatgpt")
+        page.evaluate("window.deferSave='book-1'")
+        page.locator("#account-login").click()
+        page.wait_for_function("typeof finishSave === 'function'")
+        self.assertEqual(page.evaluate("calls.at(-1)[2].service"), "chatgpt")
+        self.assertFalse(page.evaluate("calls.some(c=>c[0]==='login')"))
+        page.locator("#tab-book-2").click()
+        page.evaluate("finishSave()")
+        page.wait_for_function("calls.some(c=>c[0]==='login')")
+        self.assertEqual(page.evaluate("calls.find(c=>c[0]==='login')[1]"), "book-1")
+
+    def test_running_strip_tracks_book_and_stops_on_small_window(self):
+        page = self.page
+        page.set_viewport_size({"width": 464, "height": 360})
+        self.assertFalse(page.locator("#run-strip").is_visible())
+        page.evaluate("emitWorkflow('book-1','process_started')")
+        for y in (0, 9999):
+            page.evaluate("(y)=>window.scrollTo({top:y,behavior:'instant'})", y)
+            box = page.locator("#strip-stop").bounding_box()
+            self.assertGreaterEqual(box["y"], 0)
+            self.assertLessEqual(box["y"] + box["height"], 360)
+        page.locator("#strip-stop").click()
+        page.wait_for_selector("#run-strip", state="hidden")
+        self.assertIn(["stop_process", "book-1"], page.evaluate("calls"))
+
     def test_windows_snap_width_uses_only_the_native_titlebar(self):
         page = self.page
         page.wait_for_selector("body.windows-webview")

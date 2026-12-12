@@ -64,6 +64,7 @@ class DesktopState:
 class ControllerEvent:
     type: str
     data: dict[str, Any]
+    timer_token: int | None = None
 
 
 class DesktopController:
@@ -84,6 +85,7 @@ class DesktopController:
         self.state = DesktopState()
         self.process: Any | None = None
         self.log_history: list[str] = []
+        self._archived_log = None
         self._popen_factory = popen_factory
         self._thread_factory = thread_factory
         self._monotonic = monotonic
@@ -102,6 +104,8 @@ class DesktopController:
         return max(1, round(minutes * 60))
 
     def configure_auto_next(self, enabled: bool, delay_seconds: int | None) -> None:
+        if not enabled and self.state.auto_next_enabled:
+            self.cancel_auto_next()
         self.state.auto_next_enabled = bool(enabled)
         self.state.auto_next_delay_seconds = delay_seconds
 
@@ -191,18 +195,37 @@ class DesktopController:
                 if process is self.process:
                     self.handle_process_done(exit_code)
 
-        events = list(self._events)
+        events = [event for event in self._events
+                  if event.timer_token is None or event.timer_token == self.state.auto_next_token]
         self._events.clear()
         return events
 
     def append_log(self, text: str, *, parse_worker_markers: bool = False) -> None:
         self.log_history.append(text)
+        if len(self.log_history) > 10000:
+            try:
+                if self._archived_log is None:
+                    self._archived_log = tempfile.TemporaryFile(mode="w+t", encoding="utf8", newline="")
+                self._archived_log.write("".join(self.log_history[:1000]))
+                del self.log_history[:1000]
+            except OSError:
+                pass  # Keep the history in memory if temporary storage is unavailable.
         self._emit("log_appended", text=text)
         if parse_worker_markers:
             self._update_progress_from_log(text)
             self._update_manual_state_from_log(text)
 
+    def full_log(self) -> str:
+        history = "".join(self.log_history)
+        if self._archived_log is None:
+            return history
+        self._archived_log.seek(0)
+        return self._archived_log.read() + history
+
     def clear_log(self) -> None:
+        if self._archived_log is not None:
+            self._archived_log.close()
+            self._archived_log = None
         self.log_history.clear()
         self._emit("log_cleared")
 
@@ -228,6 +251,11 @@ class DesktopController:
                 if not isinstance(result, dict):
                     raise ValueError("Batch result is not an object")
                 self.state.current_batch_result = result
+                if (all(type(result.get(k)) is int for k in ("completed_count", "selected_count"))
+                        and 0 <= result["completed_count"] <= result["selected_count"]):
+                    self.state.progress_done = result["completed_count"]
+                    self.state.progress_total = result["selected_count"]
+                    self._emit("progress_changed", done=self.state.progress_done, total=self.state.progress_total)
                 self._emit("batch_result", result=result)
                 return
             except (json.JSONDecodeError, ValueError, TypeError):
@@ -286,27 +314,39 @@ class DesktopController:
         return True
 
     def stop(self) -> bool:
-        cancelled_auto_run = self.cancel_auto_next(announce=True)
-        if self.is_running():
+        with self._lock:
+            cancelled = self.cancel_auto_next(announce=True)
+            if not self.is_running():
+                if not cancelled:
+                    self._emit("no_process")
+                return False
+            process, marker = self.process, self._stop_file
+            if getattr(self, "_stopping", None) is process:
+                return True
+            self._stopping = process
             self.state.current_run_intervened = True
-            self._stop_process(self.process)
-            self.state.manual_action_required = False
-            self._emit("stopped")
-            return True
-        if not cancelled_auto_run:
-            self._emit("no_process")
-        return False
+        try:
+            self._stop_process(process, marker)
+        finally:
+            with self._lock:
+                if self._stopping is process:
+                    self._stopping = None
+        with self._lock:
+            if self.process is process:
+                self.state.manual_action_required = False
+                self._emit("stopped")
+        return True
 
     def shutdown(self) -> None:
         self.cancel_auto_next()
         if self.is_running():
             self.stop()
 
-    def _stop_process(self, process: Any) -> None:
+    def _stop_process(self, process: Any, marker: Path | None) -> None:
         """Give browser finalizers a chance to flush the persistent profile."""
-        if self._stop_file is not None:
+        if marker is not None:
             try:
-                self._stop_file.touch()
+                marker.touch()
                 # Release a stdin reader waiting for manual login. The marker
                 # wins over EOF, and the worker can unwind its browser safely.
                 close_stdin = getattr(getattr(process, "stdin", None), "close", None)
@@ -316,7 +356,7 @@ class DesktopController:
                     except OSError:
                         pass
                 process.wait(timeout=self._graceful_stop_timeout)
-                self._cleanup_stop_file(self._stop_file)
+                self._cleanup_stop_file(marker)
                 return
             except (OSError, AttributeError, TypeError, subprocess.TimeoutExpired):
                 # A stuck browser call or an older worker still needs bounded
@@ -334,7 +374,8 @@ class DesktopController:
             pass
 
     def cancel_auto_next(self, announce: bool = False) -> bool:
-        active = self.state.auto_next_active or self._auto_next_handle is not None
+        active = (self.state.auto_next_active or self._auto_next_handle is not None or
+                  any(e.timer_token == self.state.auto_next_token for e in self._events))
         self.state.auto_next_token += 1
         if self._auto_next_handle is not None:
             try:
@@ -478,6 +519,10 @@ class DesktopController:
             return
 
         job = (self.state.current_batch_result or {}).get("job", {})
+        if job.get("state") == "stopped":
+            self.cancel_auto_next()
+            self._emit("process_outcome", outcome="stopped", exit_code=exit_code, job=job)
+            return
         if exit_code == 0 and job.get("state") == "complete":
             self.cancel_auto_next()
             self._emit("process_outcome", outcome="complete", exit_code=exit_code, job=job)
@@ -509,7 +554,8 @@ class DesktopController:
         self._emit("process_outcome", outcome="done", exit_code=exit_code, job=job)
 
     def _emit(self, event_type: str, **data: Any) -> None:
-        self._events.append(ControllerEvent(event_type, data))
+        token = self.state.auto_next_token if event_type in {"auto_next_running", "auto_next_start_requested"} else None
+        self._events.append(ControllerEvent(event_type, data, token))
 
     @staticmethod
     def _terminate_process_tree(process: Any) -> None:
@@ -535,9 +581,9 @@ def _serialized(method):
 # Timer callbacks, UI commands and stdout draining all mutate the same state.
 # The reader itself only writes its queue and must never hold this lock while
 # waiting for a worker to finish.
-for _name in ("start", "stop", "shutdown", "send_continue", "drain_events",
+for _name in ("start", "shutdown", "send_continue", "drain_events",
               "configure_auto_next", "mark_run_configuration_changed",
               "cancel_auto_next", "schedule_auto_next", "update_auto_next_countdown",
               "run_auto_next_now", "handle_worker_output", "handle_process_done",
-              "append_log", "clear_log"):
+              "append_log", "full_log", "clear_log"):
     setattr(DesktopController, _name, _serialized(getattr(DesktopController, _name)))

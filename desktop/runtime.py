@@ -15,27 +15,6 @@ from batch_delays import DELAY_DEFAULTS, read_delays
 from desktop_controller import ProcessLaunch
 
 
-SETTINGS_KEYS = {
-    "image_folder",
-    "download_folder",
-    "profile_dir",
-    "gemini_profile_dir",
-    "gemini_accounts",
-    "active_gemini_account_id",
-    "chatgpt_accounts",
-    "active_chatgpt_account_id",
-    "auto_account_fallback_enabled",
-    "layout_consistency_enabled",
-    "layout_profile_path",
-    "batch_size",
-    "start_from",
-    "auto_next_enabled",
-    "auto_next_delay_minutes",
-    *DELAY_DEFAULTS,
-    "theme",
-    "language",
-    "service",
-}
 FORM_KEYS = {
     "image_folder",
     "download_folder",
@@ -253,6 +232,21 @@ def get_active_chatgpt_account(settings: dict[str, Any], data_dir: Path) -> dict
     return next(account for account in accounts if account["id"] == active_id)
 
 
+def validate_profiles(settings):
+    """Resolve aliases without creating or moving profile directories."""
+    from browser_profiles import effective_profile_dir
+    for service in ("chatgpt", "gemini"):
+        seen = {}
+        for account in settings.get(service + "_accounts", []):
+            path = Path(account["profile_dir"]).expanduser()
+            for candidate in (path, effective_profile_dir(path)):
+                key = os.path.normcase(str(Path(candidate).resolve()))
+                other = seen.setdefault(key, account)
+                if other["id"] != account["id"]:
+                    raise ValueError(f"{service}: {other['name']} và {account['name']} dùng chung hồ sơ. "
+                                     "Chọn tài khoản đã có hoặc đổi thư mục hồ sơ.")
+
+
 def apply_form_settings(current: dict[str, Any], payload: Any, data_dir: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise TypeError("settings payload must be an object")
@@ -288,6 +282,7 @@ def apply_form_settings(current: dict[str, Any], payload: Any, data_dir: Path) -
             active["profile_dir"] = profile
             updated["gemini_profile_dir"] = profile
         updated["profile_dir"] = updated["gemini_profile_dir"]
+    validate_profiles(updated)
     return updated
 
 
@@ -318,10 +313,12 @@ def build_process_launch(
         if service == "chatgpt"
         else settings["gemini_profile_dir"]
     )
+    validate_profiles(settings)
     settings["profile_dir"] = profile
 
     variant = "books34" if session_id in {"book-3", "book-4"} and service == "chatgpt" else "stable"
     env = dict(environ or os.environ)
+    env["BATCH_BOOK_ID"] = session_id
     env.pop("BATCH_TRANSLATOR_WORKER_VARIANT", None)
     if variant == "books34":
         env["BATCH_TRANSLATOR_WORKER_VARIANT"] = variant

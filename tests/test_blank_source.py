@@ -24,6 +24,28 @@ class BlankSourceTests(unittest.TestCase):
                 with Image.open(Path(directory) / name) as result:
                     self.assertEqual((result.format, result.size), ("PNG", (200, 300)))
 
+    def test_legacy_name_counts_sources_before_start(self):
+        for worker in (primary_worker, additional_worker):
+            a, b = Path("1_101.jpg"), Path("1_102.jpg")
+            with self.subTest(worker=worker.__name__), patch.object(worker, "START_FROM", b.name), \
+                    patch.object(worker, "output_file_exists", return_value=False), \
+                    patch.object(worker, "is_valid_image_file", return_value=True), \
+                    patch.object(worker, "read_latest_status", return_value={b.name: {"status": "done"}}):
+                self.assertEqual(worker.get_job_state(worker.apply_start_from([a, b]))["pending"], 1)
+                self.assertEqual(worker.get_job_state(worker.apply_start_from([b]))["done"], 1)
+
+    def test_restart_blocks_unconfirmed_page_before_browser(self):
+        for worker in (primary_worker, additional_worker):
+            with tempfile.TemporaryDirectory() as directory, patch.multiple(
+                    worker, DOWNLOAD_FOLDER=directory, RUN_MODE="main", START_FROM=""), \
+                    patch.object(worker, "get_images", return_value=[Path("1_101.jpg")]), \
+                    patch.object(worker, "ensure_dirs"), patch.object(worker, "init_progress"), \
+                    patch.object(worker, "sync_playwright") as browser:
+                worker.checkpoint_path().write_text('{"stage":"send_unconfirmed","current_image":"1_101.jpg"}')
+                with self.assertRaisesRegex(RuntimeError, "Chưa xác nhận"):
+                    worker.main()
+                browser.assert_not_called()
+
     def test_sparse_equation_or_page_number_is_not_blank(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "sparse.png"

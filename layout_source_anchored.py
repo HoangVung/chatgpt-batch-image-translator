@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from layout_rebuilder import RebuildProfile, Tree, STATUS
 from layout_calibration import (load_inputs, content_with_placeholders, run_layout,
                                 totals, math_integrity)
-from translation_evidence import file_hash, digest
+from translation_evidence import file_hash
 
 
 def assess_regions(dataset):

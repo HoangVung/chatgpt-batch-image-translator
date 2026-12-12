@@ -37,7 +37,7 @@ def stop_on_unusual_activity(page):
     if blocked is True:
         print("⚠ ChatGPT báo hoạt động bất thường (Unusual activity). Dừng cả lô, "
               "không gửi lại hoặc đổi tài khoản. Hãy thử thủ công sau.", flush=True)
-        raise WorkerStopRequested()
+        raise WorkerStopRequested("ChatGPT báo hoạt động bất thường (Unusual activity). Kiểm tra thủ công trước khi tiếp tục.")
 
 USER_MESSAGE_SELECTOR = (
     '[data-message-author-role="user"], [data-turn="user"], '

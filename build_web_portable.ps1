@@ -3,8 +3,11 @@ param([switch]$SkipBrowserInstall)
 $ErrorActionPreference = "Stop"
 $AppName = "Free-of-Charges-Books-Translator Web"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$DistApp = Join-Path $Root "dist\$AppName"
-$WorkPath = Join-Path $Root "build\web"
+$BuildId = (Get-Date -Format yyyyMMdd-HHmmss) + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
+$Release = Join-Path $Root "dist\$BuildId"
+$WorkPath = Join-Path $Root "build\$BuildId"
+$DistApp = Join-Path $Release $AppName
+
 Set-Location $Root
 
 $PythonExe = $env:PYTHON_EXE
@@ -27,11 +30,10 @@ function Invoke-Python {
 }
 
 Invoke-Python -m pip install -r requirements.txt
-if (Test-Path -LiteralPath $DistApp) { Remove-Item -LiteralPath $DistApp -Recurse -Force }
-if (Test-Path -LiteralPath $WorkPath) { Remove-Item -LiteralPath $WorkPath -Recurse -Force }
+New-Item -ItemType Directory -Path $Release,$WorkPath -ErrorAction Stop | Out-Null
 
 Invoke-Python -m PyInstaller `
-    --noconfirm `
+    --distpath $Release `
     --clean `
     --onedir `
     --windowed `

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from progress_utils import read_latest_progress
+from progress_utils import parse_source_numbers, read_latest_progress
 
 
 class FolderProgress:
@@ -47,18 +47,7 @@ class FolderProgress:
             latest = read_latest_progress(Path(output) / "progress.csv")
         except (OSError, UnicodeError):
             latest = {}
-        numbers = {}
-        for image in images:
-            parts = image.stem.split("_")
-            try:
-                left = int(parts[0])
-            except ValueError:
-                left = 999999999
-            try:
-                right = int(parts[1])
-            except (ValueError, IndexError):
-                right = 999999999
-            numbers[image] = (left, right)
+        numbers = {image: parse_source_numbers(image) for image in images}
         pages = Counter(left for left, _ in numbers.values())
         done, cache = 0, {}
         for image, (left, right) in numbers.items():

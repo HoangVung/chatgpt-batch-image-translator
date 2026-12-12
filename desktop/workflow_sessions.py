@@ -102,7 +102,7 @@ class SessionManager:
         api = self.sessions[session_id or "book-1"]
         # A native dialog may remain open for minutes. It must not stop the
         # other workers' event draining or timer callbacks.
-        if method in {"choose_folder", "choose_layout_profile", "full_reflow_saved"}:
+        if method in {"choose_folder", "choose_layout_profile", "full_reflow_saved", "stop_process"}:
             return getattr(api, method)(*args)
         if method in {"minimize_window", "toggle_maximize_window", "close_window", "move_window"}:
             return getattr(self.sessions["book-1"], method)(*args)
@@ -125,8 +125,8 @@ class SessionManager:
                     for item in self.sessions.values():
                         apply_form_settings(item.settings, {key: args[0]}, item.data_dir)
                     for item in self.sessions.values():
+                        save_settings(item.settings_path, {**item.settings, key: args[0]})
                         item.settings[key] = args[0]
-                        save_settings(item.settings_path, item.settings)
                         item._push_event("preferences_changed", {key: args[0]})
                     return success({"settings": api._public_settings()})
                 if method == "save_settings":

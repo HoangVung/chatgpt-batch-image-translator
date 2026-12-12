@@ -14,7 +14,7 @@ _ACTIVE = ContextVar('translation_evidence_session', default=None)
 SNAPSHOT_JS = r'''() => {
  const roots = Array.from(document.querySelectorAll('[data-message-id][data-message-author-role], [data-content-search-unit-key$=":user"], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":user"], [data-chatgpt-search-unit-key$=":assistant"]'));
  if (roots.length > 200) return {supported:false, reason:'conversation_too_large'};
- const ignore='button,[role="button"],[role="toolbar"],script,style,[aria-hidden="true"],.sr-only';
+ const ignore='button,[role="button"],[role="toolbar"],script,style,[hidden],[aria-hidden="true"],.sr-only';
  const strip = n => { const c=n.cloneNode(true); c.querySelectorAll(ignore).forEach(x=>x.remove()); return c; };
  const messages=roots.filter(n=>!roots.some(p=>p!==n && p.contains(n))).map(n=>{
   const role=n.getAttribute('data-message-author-role') || (n.getAttribute('data-content-search-unit-key') || n.getAttribute('data-chatgpt-search-unit-key') || '').split(':').pop();
@@ -286,6 +286,16 @@ def audit_fallback(audit, *, evidence=None, corroboration=None):
     return result
 
 
+def presentation_only(node):
+    """Skip UI subtrees consistently in the evidence stream and the reflow DOM."""
+    attrs = node.attrs
+    style = re.sub(r"\s+", "", attrs.get("style") or "").lower()
+    return (node.tag == "button" or attrs.get("role") in {"button", "toolbar"}
+            or "hidden" in attrs or attrs.get("aria-hidden") == "true"
+            or "sr-only" in (attrs.get("class") or "").split()
+            or re.search(r"(?:^|;)(?:display:none|visibility:hidden)(?:!important)?(?:;|$)", style) is not None)
+
+
 def structured_math(html, *, formulas=()):
     """Auxiliary DOM tree, never a replacement text or semantic math inventory."""
     from html.parser import HTMLParser
@@ -338,6 +348,7 @@ def structured_math(html, *, formulas=()):
         if isinstance(n, str):
             if n: result['nodes'].append({'kind': 'text', 'dom_path': path, 'text': n})
             return
+        if presentation_only(n): return
         if math_root(n):
             representations = []
             for c in descendants(n):

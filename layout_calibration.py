@@ -9,7 +9,7 @@ import shutil
 from statistics import median
 from PIL import Image
 from layout_rebuilder import (RebuildProfile, Tree, build_content, native_math,
-                              math_root, preview_html, PAGINATE, STATUS)
+                              preview_html, PAGINATE, STATUS)
 from translation_evidence import audit_fallback, file_hash, digest
 
 # Keep headings + following block; keep short connectors with display formula.
@@ -55,7 +55,7 @@ MEASURE = r'''() => {
   pages.push({index:pi,printable_box:m,printable_area:width*height,area_bands:used,text_rects:textRects,math_rects:mathRects,blocks,headings,overlaps,
     fonts:{body:getComputedStyle(main).fontFamily,size:getComputedStyle(main).fontSize,line_height:getComputedStyle(main).lineHeight,math:main.querySelector('math')?getComputedStyle(main.querySelector('math')).fontFamily:null}});
  }
- const maths=[...document.querySelectorAll('.formula')].map(e=>({index:Number(e.dataset.math),mathml:e.querySelector('math')?.outerHTML||null,page:[...document.querySelectorAll('.page')].indexOf(e.closest('.page'))}));
+ const maths=[...document.querySelectorAll('.formula')].map(e=>({index:Number(e.dataset.math),literal:e.querySelector('code')?.textContent??null,mathml:e.querySelector('math')?.outerHTML||null,page:[...document.querySelectorAll('.page')].indexOf(e.closest('.page'))}));
  return {pages,maths};
 }'''
 
@@ -96,9 +96,14 @@ def math_integrity(structure,rows,measurement):
     results=[]
     for i,s in enumerate(source):
         roots=[n for n in Tree(s['raw_html']).root.walk() if n.tag=='math']
-        render_rows=by_id.get(i,[]);expected=native_math(roots[0]) if len(roots)==1 else None
+        render_rows=by_id.get(i,[])
+        native = rows[i]["status"] == "NATIVE_MATHML"
+        expected = native_math(roots[0]) if native and len(roots)==1 else None
         original_latex=s['latex_candidate'];latex=rows[i]['latex']
-        equal=len(render_rows)==1 and canonical_math(expected)==canonical_math(render_rows[0]['mathml'])
+        equal = bool(expected and len(render_rows)==1 and render_rows[0].get("mathml")
+                     and canonical_math(expected)==canonical_math(render_rows[0]["mathml"]))
+        literal_exact = (not native and len(render_rows)==1 and bool(original_latex)
+                         and render_rows[0].get("literal") == original_latex)
         tags={k:sum(n.tag==k for n in roots[0].walk()) if len(roots)==1 else 0 for k in ('mfrac','msup','msub','msubsup','msqrt','mroot','mtable','mtr')}
         # Limited syntax checks only; unsupported TeX equivalence remains manual.
         checks={}
@@ -110,7 +115,7 @@ def math_integrity(structure,rows,measurement):
             visual=''.join(n.text() for n in roots[0].walk() if n.tag in ('mi','mn','mo'))
             for command,symbol in [('\\angle','∠'),('\\perp','⊥'),('\\cdot','⋅')]:
                 if command in original_latex:checks[command+'_count']=original_latex.count(command)==visual.count(symbol)
-        results.append({'index':i,'latex':latex,'latex_exact':original_latex==latex,
+        results.append({'index':i,'latex':latex,'latex_exact':original_latex==latex and (native or literal_exact),
                         'render_occurrences':len(render_rows),'mathml_tree_preserved':equal,'structure_counts':tags,
                         'limited_tex_checks':checks,'limited_checks_pass':all(checks.values()),
                         'technical_status':'PRESERVED' if equal and original_latex==latex else 'REVIEW_REQUIRED',
@@ -118,7 +123,7 @@ def math_integrity(structure,rows,measurement):
     return {'status':STATUS,'math_nodes':len(source),'technical_preserved':sum(n['technical_status']=='PRESERVED' for n in results),
             'limited_checks_passed':sum(n['limited_checks_pass'] for n in results),'nodes':results,
             'uncertain_comparison_nodes':[n['index'] for n in results],
-            'limits':'All 66 require independent LaTeX–MathML/source adjudication. Structural equality and limited symbol/count checks do not certify TeX equivalence or math correctness.'}
+            'limits':'All formulas require independent LaTeX–MathML/source adjudication. Structural equality and limited symbol/count checks do not certify TeX equivalence or math correctness.'}
 
 def load_inputs(dataset,fixture):
     d=json.loads(Path(dataset).read_text(encoding='utf8'));f=json.loads(Path(fixture).read_text(encoding='utf8'))

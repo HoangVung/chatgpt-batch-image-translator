@@ -157,10 +157,10 @@ Hoặc chạy:
 .\build_portable.bat
 ```
 
-Sau khi build, app nằm tại:
+Mỗi lần build tạo thư mục mới. Xem đường dẫn chính xác ở cuối nhật ký build.
 
 ```text
-dist\Free-of-Charges-Books-Translator\
+dist\<build-id>\Free-of-Charges-Books-Translator\
 ```
 
 Hãy gửi cả thư mục `Free-of-Charges-Books-Translator`, không chỉ gửi riêng file `.exe`.
@@ -188,16 +188,16 @@ Khi clone source trên macOS, chạy một lần trước khi double-click:
 chmod +x build_macos.command
 ```
 
-Sau khi build, app nằm tại:
+Mỗi lần build tạo thư mục mới. Xem đường dẫn chính xác ở cuối nhật ký build.
 
 ```text
-dist/Free-of-Charges-Books-Translator.app
+dist/release-<id>/Free-of-Charges-Books-Translator.app
 ```
 
 Nếu macOS chặn app chưa sign/notarize, hãy right-click app, chọn **Open**, hoặc bỏ quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/Free-of-Charges-Books-Translator.app"
+xattr -dr com.apple.quarantine "dist/release-<id>/Free-of-Charges-Books-Translator.app"
 ```
 
 ## Dữ liệu cá nhân và file không nên commit
@@ -365,10 +365,10 @@ Or run:
 .\build_portable.bat
 ```
 
-The built app will be in:
+Each build creates a new directory. See the end of the build log for its exact path.
 
 ```text
-dist\Free-of-Charges-Books-Translator\
+dist\<build-id>\Free-of-Charges-Books-Translator\
 ```
 
 Distribute the whole `Free-of-Charges-Books-Translator` folder, not only the `.exe` file.
@@ -396,16 +396,16 @@ When building from a source clone on macOS, run this once before double-clicking
 chmod +x build_macos.command
 ```
 
-The built app will be in:
+Each build creates a new directory. See the end of the build log for its exact path.
 
 ```text
-dist/Free-of-Charges-Books-Translator.app
+dist/release-<id>/Free-of-Charges-Books-Translator.app
 ```
 
 If macOS blocks the unsigned/unnotarized app, right-click the app and choose **Open**, or remove quarantine:
 
 ```bash
-xattr -dr com.apple.quarantine "dist/Free-of-Charges-Books-Translator.app"
+xattr -dr com.apple.quarantine "dist/release-<id>/Free-of-Charges-Books-Translator.app"
 ```
 
 ## Private Data and Files Not To Commit

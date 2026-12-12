@@ -269,6 +269,9 @@ def test_reviewed_hybrid_units_render_no_collision_or_math_duplication():
 
 
 def test_real_3h_diagnostic_boundaries_and_full_preservation():
+    if not (FINAL/'hybrid-layout.json').is_file():
+        import pytest
+        pytest.skip('Requires historical hybrid data for page 114')
     r=json.loads((FINAL/'hybrid-layout.json').read_text(encoding='utf8'));c=json.loads((FINAL/'coverage-report.json').read_text(encoding='utf8'))
     geometry=json.loads((FINAL/'geometry-inventory.json').read_text(encoding='utf8'));o=json.loads((FINAL/'reading-order.json').read_text(encoding='utf8'))
     assert r['status']==BLOCKED and r['selection']['verified_anchor_count']==0 and r['qualified_preview'] is None

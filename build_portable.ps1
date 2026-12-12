@@ -2,7 +2,10 @@ $ErrorActionPreference = "Stop"
 
 $AppName = "Free-of-Charges-Books-Translator"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$DistApp = Join-Path $Root "dist\$AppName"
+$BuildId = (Get-Date -Format yyyyMMdd-HHmmss) + "-" + [guid]::NewGuid().ToString("N").Substring(0,8)
+$Release = Join-Path $Root "dist\$BuildId"
+$Work = Join-Path $Root "build\$BuildId"
+$DistApp = Join-Path $Release $AppName
 
 Set-Location $Root
 
@@ -125,17 +128,13 @@ Write-Host "==> Installing Python dependencies..."
 Invoke-Python -m pip install --upgrade pip
 Invoke-Python -m pip install -r requirements.txt
 
-Write-Host "==> Cleaning old build output..."
-if (Test-Path (Join-Path $Root "build")) {
-    Remove-Item -LiteralPath (Join-Path $Root "build") -Recurse -Force
-}
-if (Test-Path $DistApp) {
-    Remove-Item -LiteralPath $DistApp -Recurse -Force
-}
+New-Item -ItemType Directory -Path $Release,$Work -ErrorAction Stop | Out-Null
 
 Write-Host "==> Building portable app..."
 Invoke-Python -m PyInstaller `
-    --noconfirm `
+    --distpath $Release `
+    --workpath $Work `
+    --specpath $Work `
     --clean `
     --onedir `
     --windowed `

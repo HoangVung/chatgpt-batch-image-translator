@@ -1,5 +1,5 @@
 """Translation capture and dataset fixtures; never use ChatGPT quota."""
-import ast
+import importlib
 import copy
 import hashlib
 import json
@@ -125,21 +125,30 @@ class EvidenceTests(unittest.TestCase):
     def test_review_store_rejects_machine_boolean_coercion(self):
         d=self.dataset();r=self.review(d);r['checks']['formulas']='true';p=self.root/'reviews.json';p.write_text(json.dumps({'reviews':[r]}))
         with self.assertRaises(ValueError):load_reviews(p)
+    def run_translation_fixture(self, module, page, environ):
+        worker = importlib.import_module(module)
+        calls = []
+        with patch.multiple(worker, SERVICE="chatgpt", os=SimpleNamespace(environ=environ),
+                            CFG={}, pause_between_steps=lambda *a: None,
+                            PROMPT_CHEP_LAI="chép lại nguyên văn", PROMPT_DICH=PROMPT,
+                            get_assistant_response_signature=lambda _: {},
+                            send_prompt=lambda p, t: calls.append(t),
+                            wait_response_after_send=lambda *a, **k: True, sleep=lambda _: None):
+            self.assertTrue(worker.run_dich_step(page))
+        self.assertEqual(calls, ["chép lại nguyên văn", PROMPT])
+
     def test_both_translation_hooks_only_capture_after_translation(self):
-        for filename in ('run_chatgpt_batch.py','run_chatgpt_batch_books34.py'):
-            tree=ast.parse((ROOT/filename).read_text(encoding='utf8'));fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='run_dich_step')
-            calls=[];page=Page([baseline(),translated(),translated()]);s=begin_safely(page,self.s,self.root/filename)
-            ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={'BATCH_TRANSLATION_EVIDENCE_DIR':str(self.root)}),CFG={},pause_between_steps=lambda *a:None,
-                    PROMPT_CHEP_LAI='chép lại nguyên văn',PROMPT_DICH=PROMPT,get_assistant_response_signature=lambda _: {},
-                    send_prompt=lambda p,t:calls.append(t),wait_response_after_send=lambda *a,**k:True,sleep=lambda _:None,print=lambda *a:None)
-            exec(compile(ast.Module(body=[fn],type_ignores=[]),filename,'exec'),ns)
-            self.assertTrue(ns['run_dich_step'](page));self.assertEqual(calls,['chép lại nguyên văn',PROMPT]);self.assertEqual(s.evidence['text'],TEXT)
+        for module in ("run_chatgpt_batch", "run_chatgpt_batch_books34"):
+            page = Page([baseline(), translated(), translated()])
+            session = begin_safely(page, self.s, self.root / (module + ".py"))
+            self.run_translation_fixture(module, page, {"BATCH_TRANSLATION_EVIDENCE_DIR": str(self.root)})
+            self.assertEqual(session.evidence["text"], TEXT)
+
     def test_translation_feature_off_has_no_evidence_dom_reads(self):
-        fn=next(n for n in ast.parse((ROOT/'run_chatgpt_batch.py').read_text(encoding='utf8')).body if isinstance(n,ast.FunctionDef) and n.name=='run_dich_step')
-        page=Page([]);ns=dict(SERVICE='chatgpt',os=SimpleNamespace(environ={}),CFG={},pause_between_steps=lambda *a:None,PROMPT_CHEP_LAI='chép lại nguyên văn',PROMPT_DICH=PROMPT,
-            get_assistant_response_signature=lambda _: {},send_prompt=lambda *a:None,wait_response_after_send=lambda *a,**k:True,sleep=lambda _:None,print=lambda *a:None)
-        with patch('translation_evidence.checkpoint_safely',side_effect=AssertionError('OFF')):
-            exec(compile(ast.Module(body=[fn],type_ignores=[]),'worker','exec'),ns);self.assertTrue(ns['run_dich_step'](page))
+        with patch("translation_evidence.checkpoint_safely", side_effect=AssertionError("OFF")):
+            for module in ("run_chatgpt_batch", "run_chatgpt_batch_books34"):
+                self.run_translation_fixture(module, Page([]), {})
+
     def test_both_process_hooks_high_risk_sidecar_preserves_done(self):
         import test_layout_integration as workers
         for cls in (workers.PrimaryWorkerLayoutTests,workers.Books34WorkerLayoutTests):

@@ -377,6 +377,34 @@ class DesktopControllerTests(unittest.TestCase):
         controller.state.current_batch_result["exit_code"] = 2
         self.assertEqual(controller.get_auto_next_skip_reason(1)[0], "auto_skip_process_error")
 
+    def test_export_retains_archived_lines_until_clear(self):
+        controller = self.make_controller()
+        for i in range(12000):
+            controller.append_log(f"{i}\n")
+        self.assertLessEqual(len(controller.log_history), 10000)
+        self.assertEqual(controller.full_log(), "".join(f"{i}\n" for i in range(12000)))
+        controller.clear_log()
+        self.assertEqual(controller.full_log(), "")
+
+    def test_counts_blank_once_and_reconciles_final_result(self):
+        controller = self.make_controller()
+        controller.handle_worker_output("📌 Batch lần này: 2 ảnh")
+        controller.handle_worker_output("✓ DONE • Trang trắng: đã lưu PNG gốc, không gửi prompt.")
+        self.assertEqual(controller.state.progress_done, 1)
+        controller.handle_worker_output(BATCH_RESULT_PREFIX + json.dumps(
+            {"completed_count": 2, "selected_count": 2}))
+        self.assertEqual(controller.state.progress_done, 2)
+
+    def test_cancel_after_timer_before_dispatch(self):
+        controller = self.make_controller()
+        controller.configure_auto_next(True, 1)
+        controller.state.current_batch_result = full_success_result()
+        controller.schedule_auto_next()
+        self.clock.now += 2
+        controller.update_auto_next_countdown(controller.state.auto_next_token)
+        self.assertTrue(controller.cancel_auto_next())
+        self.assertNotIn("auto_next_start_requested", event_types(controller))
+
     def test_auto_next_schedule_cancel_token_and_configuration_change(self):
         controller = self.make_controller()
         controller.configure_auto_next(True, 120)

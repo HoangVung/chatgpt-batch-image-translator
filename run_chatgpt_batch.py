@@ -15,7 +15,11 @@ from urllib.parse import urlsplit
 from PIL import Image
 from blank_source import BLANK_SOURCE_SAVED, TRANSCRIPTION_PROMPT, save_blank_source_as_png
 from playwright.sync_api import sync_playwright, Error as PlaywrightError
-from progress_utils import FAILED_STATUSES, read_latest_progress
+from progress_utils import (
+    FAILED_STATUSES, PromptSendUncertainError, check_previous_submit,
+    find_start_matches, get_output_name, match_start_file, parse_source_numbers,
+    read_latest_progress, reconcile, select_sources, submit_once,
+)
 from response_reader import ASSISTANT_MESSAGE_SELECTOR, USER_MESSAGE_SELECTOR, get_assistant_response_snapshot, stop_on_unusual_activity
 from browser_profiles import prepare_profile_dir
 from image_quota import browser_offset_minutes, find_image_quota_marker, quota_evidence, response_signature
@@ -262,28 +266,6 @@ def init_progress():
             writer.writerow(["index", "file", "output", "status", "time", "note"])
 
 
-def parse_source_numbers(img):
-    """
-    73_129.jpg -> (73, 129)
-    left  = số trang thực tế
-    right = số thứ tự ảnh
-    """
-    stem = img.stem
-    parts = stem.split("_")
-
-    try:
-        left = int(parts[0])
-    except Exception:
-        left = 999999999
-
-    try:
-        right = int(parts[1]) if len(parts) > 1 else 999999999
-    except Exception:
-        right = 999999999
-
-    return left, right
-
-
 def get_images():
     folder = Path(IMAGE_FOLDER)
 
@@ -296,68 +278,8 @@ def get_images():
     )
 
 
-def get_output_name(img):
-    """
-    73_129.jpg -> 00073_00129VN.png
-    """
-    left, right = parse_source_numbers(img)
-
-    if left == 999999999 or right == 999999999:
-        raise Exception(f"Tên file nguồn không đúng dạng số_trang_sốthứtự: {img.name}")
-
-    return f"{left:05d}_{right:05d}VN.png"
-
-
-def match_start_file(img, start_value):
-    if not start_value:
-        return False
-
-    value = start_value.lower().strip()
-    name = img.name.lower()
-    stem = img.stem.lower()
-
-    if value == name:
-        return True
-
-    if value == stem:
-        return True
-
-    left, right = parse_source_numbers(img)
-
-    if left != 999999999 and value == str(left):
-        return True
-
-    if right != 999999999 and value == str(right):
-        return True
-
-    return False
-
-
-def find_start_matches(images, start_value):
-    value = start_value.lower().strip()
-    exact = [img for img in images if value in {img.name.lower(), img.stem.lower()}]
-    if exact:
-        return exact
-    return [img for img in images if match_start_file(img, start_value)]
-
-
 def apply_start_from(images, require_single_match=False):
-    if not START_FROM:
-        return images
-
-    matches = find_start_matches(images, START_FROM)
-    if not matches:
-        raise ValueError(f"Không tìm thấy ảnh bắt đầu: {START_FROM}")
-    if require_single_match and len(matches) != 1:
-        raise ValueError(
-            f"'{START_FROM}' khớp với {len(matches)} ảnh. "
-            "Hãy nhập đầy đủ tên file để chạy lại đúng một ảnh."
-        )
-
-    first_match = matches[0]
-    index = images.index(first_match)
-    print(f"▶ Bắt đầu từ ảnh: {first_match.name}")
-    return images[index:]
+    return select_sources(images, START_FROM, require_single_match)
 
 
 def read_latest_status():
@@ -410,6 +332,7 @@ def write_job_checkpoint(
     stage,
     state,
     account_states,
+    send_context=None,
 ):
     """Atomically persist the unfinished batch without storing credentials."""
     payload = {
@@ -436,6 +359,8 @@ def write_job_checkpoint(
         "state": state,
         "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
+    if send_context:
+        payload["send_context"] = send_context
     destination = checkpoint_path()
     destination.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
@@ -468,13 +393,13 @@ def output_file_exists(img):
         return False
 
 
-def legacy_output_file_exists(img, images):
+def legacy_output_file_exists(img, counts):
     """Recognize a pre-unique-name output only when it cannot be ambiguous."""
     try:
         left, _ = parse_source_numbers(img)
         if left == 999999999:
             return False
-        if sum(parse_source_numbers(candidate)[0] == left for candidate in images) != 1:
+        if counts[left] != 1:
             return False
         legacy_path = os.path.join(DOWNLOAD_FOLDER, f"{left:05d}VN.png")
         return is_valid_image_file(legacy_path)
@@ -483,43 +408,18 @@ def legacy_output_file_exists(img, images):
 
 
 def get_job_state(images):
-    """Reconcile source files with valid outputs; CSV status alone is insufficient."""
-    latest = read_latest_status()
-    pending, failed, done = [], [], []
-    for img in images:
-        status = latest.get(img.name, {}).get("status", "")
-        valid = output_file_exists(img)
-        if status == "done" and not valid:
-            valid = legacy_output_file_exists(img, images)
-        if valid:
-            done.append(img)
-        elif status in FAILED_STATUSES:
-            failed.append(img)
-        else:
-            pending.append(img)
-    return {
-        "total": len(images), "done": len(done), "failed": len(failed),
-        "pending": len(pending), "pending_files": pending,
-        "state": "complete" if len(done) == len(images) else
-                 "needs_retry" if not pending else "pending",
-    }
+    return reconcile(images, read_latest_status(), output_file_exists,
+                     legacy_output_file_exists)
 
 
-def get_next_batch(images):
-    latest = read_latest_status()
-    pending = []
-
-    if RUN_MODE == "retry":
-        for img in images:
-            st = latest.get(img.name, {}).get("status", "")
-            if st in FAILED_STATUSES and not output_file_exists(img):
-                pending.append(img)
-        return pending[:BATCH_SIZE]
-
+def get_next_batch(images, job=None):
     if RUN_MODE == "force":
         return images[:1]
-
-    return get_job_state(images)["pending_files"][:BATCH_SIZE]
+    if RUN_MODE == "retry":
+        latest = read_latest_status()
+        return [img for img in images if latest.get(img.name, {}).get("status") in FAILED_STATUSES
+                and not output_file_exists(img)][:BATCH_SIZE]
+    return (job or get_job_state(images))["pending_files"][:BATCH_SIZE]
 
 
 def finish_batch_result(result, images):
@@ -1098,8 +998,8 @@ def click_send_button(page):
     return composer.click_send(page)
 
 
-class TranscriptionNotConfirmedError(RuntimeError):
-    """Stop the batch at an unconfirmed transcription."""
+class TranscriptionNotConfirmedError(PromptSendUncertainError):
+    stage = "transcription_unconfirmed"
 
 
 def count_submitted_prompt(page, text):
@@ -1240,15 +1140,15 @@ def send_prompt(page, text, max_send_attempts=4, *, image_baseline=None):
         except QuotaExhaustedError:
             raise
         except Exception as e:
-            if page.is_closed() is True:
-                raise
             if action_attempted:
                 if transcription_before is not None:
                     raise TranscriptionNotConfirmedError(
                         "Chưa xác nhận được ChatGPT đã nhận yêu cầu chép lại nguyên văn, "
                         "dừng để tránh gửi trùng prompt."
                     ) from e
-                raise RuntimeError("Đã thử gửi nhưng chưa rõ kết quả, dừng để tránh gửi trùng prompt.") from e
+                raise PromptSendUncertainError("Đã thử gửi nhưng chưa rõ kết quả, dừng để tránh gửi trùng prompt.") from e
+            if page.is_closed() is True:
+                raise
             last_error = e
             print(f"⚠ Lỗi chuẩn bị prompt lần {attempt}: {e}")
 
@@ -1431,6 +1331,8 @@ def wait_response_after_send(page, timeout_start=90, timeout_done=900, resend_te
                 try:
                     before_signature = get_assistant_response_signature(page)
                     send_prompt(page, resend_text, max_send_attempts=2)
+                except PromptSendUncertainError:
+                    raise
                 except Exception as e:
                     print(f"⚠ Gửi lại prompt lỗi: {e}")
 
@@ -1619,7 +1521,7 @@ def run_dich_step(page):
     print("→ Chép lại nguyên văn")
 
     before_response = get_assistant_response_signature(page)
-    send_prompt(page, PROMPT_CHEP_LAI)
+    submit_once(send_prompt, page, PROMPT_CHEP_LAI, "transcription", before_response)
 
     if not wait_response_after_send(
         page,
@@ -1640,7 +1542,7 @@ def run_dich_step(page):
             evidence_baseline = checkpoint_safely(page)
         except Exception:
             pass
-    send_prompt(page, PROMPT_DICH)
+    submit_once(send_prompt, page, PROMPT_DICH, "translation", before_response)
 
     if wait_response_after_send(
         page,
@@ -1780,7 +1682,8 @@ def try_create_image(page, old_imgs, image_index=None):
             merged_old_imgs = list(dict.fromkeys(old_imgs + before_send_imgs))
         before_response = get_assistant_response_signature(page)
 
-        send_prompt(page, PROMPT_TAO_ANH, max_send_attempts=1, image_baseline=before_response)
+        submit_once(send_prompt, page, PROMPT_TAO_ANH, "generation", before_response,
+                    max_send_attempts=1, image_baseline=before_response)
 
         # Chỉ chờ phản hồi bắt đầu, không dùng hàm timeout ngắn 180 giây để kết luận fail.
         # Sau đó chuyển sang hàm chờ ảnh riêng bên dưới.
@@ -1803,7 +1706,7 @@ def try_create_image(page, old_imgs, image_index=None):
         if not started:
             current_text = get_prompt_text(page)
             if current_text is not None and PROMPT_TAO_ANH in current_text:
-                raise Exception("Prompt tạo ảnh vẫn còn trong ô nhập sau khi gửi; dừng để tránh gửi trùng.")
+                raise PromptSendUncertainError("Prompt tạo ảnh vẫn còn trong ô nhập sau khi gửi; dừng để tránh gửi trùng.")
 
         img_url = wait_image_generation_finished_or_image_ready(
             page,
@@ -1973,7 +1876,7 @@ def process_one(page, image_indices, img):
 
     if save_blank_source_as_png(img, save_path):
         write_progress(index, img.name, save_name, "done", BLANK_SOURCE_SAVED)
-        print("Trang trắng: đã lưu PNG gốc, không gửi prompt.")
+        print("✓ DONE • Trang trắng: đã lưu PNG gốc, không gửi prompt.")
         return BLANK_SOURCE_SAVED
 
     evidence_session = None
@@ -1992,7 +1895,7 @@ def process_one(page, image_indices, img):
         wait_upload_attached(page, timeout=90)
 
     if not run_dich_step(page):
-        raise RuntimeError("Hết thời gian chờ phản hồi ở bước Dịch.")
+        raise PromptSendUncertainError("Hết thời gian chờ phản hồi ở bước Dịch.")
 
     pause_between_steps(CFG, "after_translation_seconds", sleep)
 
@@ -2009,8 +1912,8 @@ def process_one(page, image_indices, img):
         download_image(page, img_url, save_path)
 
     if is_valid_image_file(save_path):
-        print("✓ DONE")
         write_progress(index, img.name, save_name, "done", "OK")
+        print("✓ DONE")
         layout_report = None
         if SERVICE == "chatgpt" and os.environ.get("BATCH_LAYOUT_PROFILE"):
             # Optional local post-processing runs only after translation is done.
@@ -2056,7 +1959,9 @@ def main():
     images = apply_start_from(all_images, require_single_match=(RUN_MODE == "force"))
     image_indices = {img: index + 1 for index, img in enumerate(all_images)}
 
-    batch = get_next_batch(images)
+    check_previous_submit(checkpoint_path(), all_images, images, RUN_MODE, output_file_exists)
+    initial_job = get_job_state(images)
+    batch = get_next_batch(images, initial_job)
     batch_result = {
         "mode": RUN_MODE,
         "requested_batch_size": BATCH_SIZE,
@@ -2066,7 +1971,7 @@ def main():
         "failure_count": 0,
         "next_pending_count": 0,
         "files": [img.name for img in batch],
-        "pending_before": get_job_state(images)["pending"],
+        "pending_before": initial_job["pending"],
     }
 
     accounts = get_chatgpt_accounts() if SERVICE == "chatgpt" else ordered_accounts("gemini")
@@ -2279,6 +2184,21 @@ def main():
                             print(f"🔁 Chuyển sang {current_account['name']}, chạy lại ảnh {img.name}")
                             continue
 
+                        except PromptSendUncertainError as exc:
+                            stage = getattr(exc, "stage", "send_unconfirmed")
+                            reason = f"{img.name}: {exc}"
+                            print(f"⚠ {reason}")
+                            write_job_checkpoint(
+                                job_id=job_id, mode=RUN_MODE, images=images, batch=batch,
+                                position=position, current_image=img.name, active_account=current_account,
+                                stage=stage, state="stopped", account_states=account_states,
+                                send_context={"book": os.environ.get("BATCH_BOOK_ID", "local"),
+                                              "step": getattr(exc, "step", stage),
+                                              "baseline": getattr(exc, "baseline", None)},
+                            )
+                            batch_result.update(stop_reason=reason, waiting_image=img.name)
+                            return finish_batch_result(batch_result, images)
+
                         except Exception as e:
                             if SERVICE == "gemini" and isinstance(e, (gemini_web.Paused, PlaywrightError)):
                                 reason = str(e) if isinstance(e, gemini_web.Paused) else gemini_web.browser_error(e)
@@ -2292,9 +2212,6 @@ def main():
                                     or page.is_closed() is True):
                                 stop_stage = "browser_closed"
                                 stop_reason = "Tab hoặc phiên trình duyệt đã đóng."
-                            elif isinstance(e, TranscriptionNotConfirmedError):
-                                stop_stage = "transcription_unconfirmed"
-                                stop_reason = str(e)
                             if stop_stage:
                                 print(f"⚠ {stop_reason} Dừng batch tại ảnh {img.name}.")
                                 write_job_checkpoint(
@@ -2409,7 +2326,9 @@ def run_guarded():
                 validate_output_names(get_images(), get_output_name)
                 claim_output(settings)
             return main()
-    except WorkerStopRequested:
+    except WorkerStopRequested as exc:
+        if str(exc):
+            emit_batch_result({"exit_code": 130, "job": {"state": "stopped", "stop_reason": str(exc)}})
         print("Đã dừng tác vụ và đóng phiên trình duyệt.")
         return 130
 

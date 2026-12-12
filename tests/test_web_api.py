@@ -99,6 +99,27 @@ class WebApiTests(unittest.TestCase):
             settings_path=self.settings_path,
         )
 
+    def test_failed_save_retry_and_account_rollback(self):
+        from copy import deepcopy
+        before = deepcopy(self.api.settings)
+        with patch("desktop.web_api.write_settings", side_effect=OSError("disk full")):
+            self.assertFalse(self.api.save_settings({"batch_size": "37"})["ok"])
+            self.assertEqual(before, self.api.settings)
+            self.assertFalse(self.api.add_account("Test account")["ok"])
+            self.assertEqual(before, self.api.settings)
+        self.assertTrue(self.api.save_settings({"batch_size": "37"})["ok"])
+        self.assertEqual(json.loads(self.settings_path.read_text(encoding="utf8"))["batch_size"], "37")
+
+    def test_reject_profile_alias_and_clear_event_history(self):
+        first = self.api.settings["profile_dir"]
+        self.assertTrue(self.api.add_account("Second")["ok"])
+        self.assertFalse(self.api.save_settings({"profile_dir": first})["ok"])
+        for i in range(500):
+            self.api._push_event("log_appended", {"text": str(i)})
+        self.assertLess(len(self.api.sent_events), 500)
+        self.api.clear_log()
+        self.assertFalse(any(e["type"] == "log_appended" for e in self.api.sent_events))
+
     def tearDown(self):
         self.api._shutdown()
         self.temp.cleanup()

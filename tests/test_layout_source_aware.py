@@ -143,6 +143,21 @@ class SourceAwareTests(unittest.TestCase):
         self.assertEqual(result["metrics"], {})
         self.assertTrue(any("PAIR" in code or "PAGE" in code for code in self.codes(result)), result)
 
+    def test_no_preview_decode_when_source_exceeds_pixel_limit(self):
+        from layout_pipeline import process_page
+        source, translated = self.root / "source.png", self.root / "translated.png"
+        Image.new("RGB", (201, 200)).save(source)
+        Image.new("RGB", (200, 200)).save(translated)
+        profile = replace(self.profile, max_pixels=40000, target_size=(200, 200), annotate=False)
+        original = Image.Image.convert
+        def guard(image, *args, **kwargs):
+            self.assertNotEqual(image.size, (201, 200))
+            return original(image, *args, **kwargs)
+        with patch.object(Image.Image, "convert", guard):
+            report = process_page(source, translated, profile, logger=lambda _: None)
+        self.assertIn("preview_unavailable", report)
+        self.assertNotIn("comparison", report)
+
     def test_blank_rasters_do_not_claim_successful_structure_verification(self):
         source, generated = self.root / "blank-source.png", self.root / "blank-translated.png"
         for path in (source, generated):

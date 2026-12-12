@@ -1,0 +1,4 @@
+# Optional source-aware image comparison in the Python desktop app.
+-r requirements.txt
+numpy
+opencv-python-headless

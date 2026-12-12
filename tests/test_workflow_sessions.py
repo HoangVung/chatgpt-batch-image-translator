@@ -42,6 +42,26 @@ class WorkflowTests(unittest.TestCase):
             source.mkdir()
             api.settings.update(image_folder=str(source), download_folder=str(self.root / (key + "-output")))
 
+    def test_slow_stop_does_not_hold_other_books(self):
+        import threading
+        self.assertTrue(self.bridge.start_batch("main", "book-1")["ok"])
+        first = self.manager.sessions["book-1"].controller
+        entered, finish = threading.Event(), threading.Event()
+        def slow(*args):
+            entered.set()
+            finish.wait(5)
+        with patch.object(first, "_stop_process", slow):
+            thread = threading.Thread(target=self.bridge.stop_process, args=("book-1",))
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                other = self.manager.sessions["book-2"].controller
+                self.assertTrue(other._lock.acquire(timeout=1))
+                other._lock.release()
+            finally:
+                finish.set()
+                thread.join(2)
+
     def tearDown(self):
         self.manager._shutdown()
         self.registry_patch.stop()

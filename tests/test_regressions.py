@@ -194,11 +194,17 @@ class ProgressTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 self.assert_interrupted_batch(stage, error)
 
+    def test_unconfirmed_prompt_stops_both_workers(self):
+        import run_chatgpt_batch_books34
+        for module in (worker, run_chatgpt_batch_books34):
+            with self.subTest(module=module.__name__):
+                self.assert_interrupted_batch("send_unconfirmed", module.PromptSendUncertainError("unknown"), module)
+
     def test_login_timeout_returns_stopped_batch_before_processing(self):
         self.assert_interrupted_batch("waiting_or_failed", worker.LoginNotReady("Chưa đăng nhập"))
 
-    def assert_interrupted_batch(self, stage, error):
-        login_error = isinstance(error, worker.LoginNotReady)
+    def assert_interrupted_batch(self, stage, error, worker=worker):
+        login_error = isinstance(error, getattr(worker, "LoginNotReady", ()))
         images = [Path("01_101.jpg"), Path("02_102.jpg")]
         context = MagicMock()
         page = MagicMock()

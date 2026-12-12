@@ -119,6 +119,10 @@ class WebFrontendTests(unittest.TestCase):
         page.goto(self.ui_url)
         page.wait_for_function("document.querySelector('#status').textContent === 'Sẵn sàng'")
 
+        page.locator("#save").click()
+        page.wait_for_function("document.querySelector('#save-feedback').textContent.length > 0")
+        self.assertTrue(page.locator("#save-feedback").is_visible())
+        page.evaluate("bridgeCalls.length = 0")
         self.assertEqual(page.locator("#backend").text_content(), "fake-webview2")
         self.assertEqual(page.locator("#log").text_content(), "initial log\n")
         self.assertEqual(page.locator("#account-select option").count(), 2)
