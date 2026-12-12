@@ -260,10 +260,14 @@ function renderText() {
   $$('[data-i18n]').forEach((node) => {
     setText(node, t(node.dataset.i18n));
   });
-  $$('.batch-dock [data-full-label]').forEach((button) => {
+  $$('[data-full-label]').forEach((button) => {
     button.title = t(button.dataset.fullLabel);
     button.setAttribute("aria-label", button.title);
   });
+  $$('[data-aria-label]').forEach((node) => {
+    setAttribute(node, "aria-label", t(node.dataset.ariaLabel));
+  });
+  updateMaximizeState(document.body.classList.contains("is-maximized"));
   $$('[data-placeholder]').forEach((node) => {
     node.placeholder = t(node.dataset.placeholder);
   });
@@ -623,7 +627,7 @@ function bind() {
   $("#account-add").addEventListener("click", () => accountAction("add_account", null, $("#account-name").value));
   $("#account-rename").addEventListener("click", () => accountAction("rename_account", $("#account-select").value, $("#account-name").value));
   $("#account-remove").addEventListener("click", () => {
-    if (confirm(t("remove"))) accountAction("remove_account", $("#account-select").value);
+    if (confirm(t("remove_account_question"))) accountAction("remove_account", $("#account-select").value);
   });
   $("#account-login").addEventListener("click", async () => {
     const target = state;
@@ -705,9 +709,10 @@ document.addEventListener("mousedown", (event) => {
 function updateMaximizeState(isMax) {
   document.body.classList.toggle("is-maximized", Boolean(isMax));
   const zoom = document.querySelector('[data-action="toggle-maximize-window"]');
-  if (zoom) {
-    zoom.setAttribute("aria-label", isMax ? "Restore window" : "Maximize window");
-    zoom.title = isMax ? "Khôi phục" : "Phóng to";
+  if (zoom && state.initialized) {
+    const label = t(isMax ? "window_restore" : "window_maximize");
+    setAttribute(zoom, "aria-label", label);
+    zoom.title = label;
   }
 }
 
@@ -813,8 +818,5 @@ document.addEventListener("dblclick", (event) => {
 
 /* When pywebview is ready, initialize window control attributes. */
 window.addEventListener("pywebviewready", () => {
-  const zoom = document.querySelector('[data-action="toggle-maximize-window"]');
-  if (!zoom) return;
-  zoom.setAttribute("aria-label", "Maximize window");
-  zoom.title = "Phóng to";
+  updateMaximizeState(document.body.classList.contains("is-maximized"));
 });

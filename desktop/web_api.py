@@ -511,13 +511,13 @@ class WebApi:
     def full_reflow_saved(self, output_folder: Any = None) -> dict[str, Any]:
         """Render saved datasets offline; no settings/progress/worker changes."""
         if not self._reflow_lock.acquire(blocking=False):
-            return failure("Full Reflow đang chạy / Full Reflow is already running")
+            return failure(self._text("reflow_busy"))
         try:
             with self._dispatch_lock:
                 if self._closed:
                     raise RuntimeError("App is closing")
                 if self.controller.is_running() or self.controller.state.auto_next_active:
-                    raise ValueError("Dừng batch của tab này trước khi dàn trang / Stop this tab's batch first")
+                    raise ValueError(self._text("reflow_stop_batch"))
             if self.window is None:
                 raise RuntimeError("window is not ready")
             import webview
@@ -526,10 +526,10 @@ class WebApi:
                 return success({"cancelled": True})
             target = str(output_folder or self.settings.get("download_folder", "")).strip()
             if not target:
-                raise ValueError("Chọn thư mục kết quả trước / Select an output folder first")
+                raise ValueError(self._text("output_folder_required"))
             from layout_full_reflow import reflow_saved_folder
             result = reflow_saved_folder(selected[0], Path(target) / "full_reflow_results")
-            self._append_log(f"Full Reflow: {result['succeeded']} capture, {result['pages']} trang, {result['failed']} lỗi. {result['output']}\n")
+            self._append_log(self._text("reflow_result_log", captures=result["succeeded"], pages=result["pages"], failed=result["failed"], path=result["output"]) + "\n")
             if os.name == "nt":
                 try:
                     os.startfile(result["output"])
@@ -553,7 +553,7 @@ class WebApi:
 
     def _start(self, mode: str, *, auto_started: bool = False) -> None:
         if self._reflow_lock.locked():
-            raise RuntimeError("Đợi Full Reflow hoàn tất / Wait for Full Reflow to finish")
+            raise RuntimeError(self._text("reflow_wait"))
         if self.controller.is_running():
             raise RuntimeError("a batch is already running")
         if mode == "force" and not str(self.settings.get("start_from", "")).strip():
@@ -865,7 +865,7 @@ class WebApi:
     def open_output_folder(self) -> dict[str, Any]:
         try:
             if not str(self.settings.get("download_folder", "")).strip():
-                raise ValueError("Chưa chọn thư mục kết quả / Select an output folder.")
+                raise ValueError(self._text("output_folder_required"))
             folder = Path(str(self.settings.get("download_folder", "")))
             folder.mkdir(parents=True, exist_ok=True)
             if os.name == "nt":
@@ -943,7 +943,7 @@ class WebApi:
     def export_log(self) -> dict[str, Any]:
         try:
             if not str(self.settings.get("download_folder", "")).strip():
-                raise ValueError("Chưa chọn thư mục kết quả / Select an output folder.")
+                raise ValueError(self._text("output_folder_required"))
             text = "".join(self.controller.log_history)
             if not text.strip():
                 raise ValueError("log is empty")
