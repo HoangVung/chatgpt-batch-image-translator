@@ -4,9 +4,19 @@
 
 Ứng dụng desktop giúp xử lý hàng loạt ảnh sách/truyện bằng ChatGPT hoặc Google Gemini: upload ảnh, yêu cầu chép lại nguyên văn, dịch bản chép lại, tạo ảnh Việt hóa, tải ảnh kết quả và ghi tiến trình để có thể chạy tiếp hoặc retry.
 
-<img width="1283" height="886" alt="image" src="https://github.com/user-attachments/assets/4b6ab3b8-17e1-4eda-a227-7467dd7573b3" />
+![Giao diện Batch-WebAI-translator: bốn phiên sách, cấu hình, nhật ký và tiến độ lô](docs/images/batch-webai-translator.webp)
+
+*Giao diện hiện tại trên `main`, hiển thị bằng dữ liệu mẫu. Thanh bên theo dõi từng sách; cụm Thao tác ở dưới điều khiển sách đang chọn.*
 
 > Dự án này là công cụ tự động hóa cá nhân, không phải sản phẩm chính thức của OpenAI/ChatGPT hay Google Gemini. Người dùng chịu trách nhiệm đảm bảo họ có quyền xử lý, dịch, tạo lại, lưu trữ và phân phối nội dung được đưa vào app.
+
+## Bắt đầu nhanh
+
+1. Tải bản Windows portable từ [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) hoặc [chạy từ source](#chạy-từ-source). Giải nén cả thư mục portable, không tách riêng `.exe`.
+2. Chọn một tab **Sách 1–4**, một dịch vụ (**ChatGPT** hoặc **Google Gemini**) và đăng nhập trong phiên trình duyệt do app mở. Chọn thư mục ảnh nguồn `-ZH` và đích `-V` riêng cho sách đó.
+3. Chọn số ảnh mỗi lô, bật **Tự chạy batch tiếp theo** nếu cần, **Lưu cấu hình** rồi bấm **Chạy**. Để trống **Bắt đầu từ ảnh** nếu muốn app rà toàn bộ thư mục và bỏ qua kết quả hợp lệ; chỉ nhập khi cần giới hạn điểm bắt đầu.
+4. Xem **Nhật ký xử lý**, tiến độ lô và **Cả thư mục** ở thanh bên. Một lô `10/10` không có nghĩa cả sách đã xong: đối chiếu từng ảnh nguồn với PNG tiếng Việt và `progress.csv`, kể cả trang nằm trước điểm bắt đầu.
+5. Với quy trình từ PDF nguồn đến PDF Việt, dùng [skill `dich-sach`](.agents/skills/dich-sach/SKILL.md). Vung PDF Tools là công cụ riêng để tách ảnh và ghép PDF, không phải một tab của app dịch.
 
 ## Tài liệu hệ thống
 
@@ -18,7 +28,7 @@
 - Chọn thư mục ảnh gốc và thư mục lưu ảnh đã Việt hóa.
 - Bốn sách **Sách 1 / Sách 2 / Sách 3 / Sách 4** ở sidebar trái trong giao diện Liquid Glass, chạy song song với cấu hình, tài khoản, tiến trình và log riêng.
 - Hỗ trợ 2 dịch vụ AI: **ChatGPT** và **Google Gemini** với profile trình duyệt riêng biệt.
-- Quản lý nhiều tài khoản ChatGPT ngay trong app: thêm, đổi tên, chọn nhanh profile và mở phiên đăng nhập riêng cho từng tài khoản.
+- Quản lý hồ sơ đăng nhập ChatGPT và Gemini theo từng sách và dịch vụ. Thanh bên phân biệt tài khoản đang chọn, tài khoản thử gần nhất và thông báo hạn mức nếu có. Mốc dự kiến khôi phục không phải xác nhận đã có lượt.
 - Chạy theo batch, lưu tiến trình chi tiết vào `progress.csv`.
 - Quy chuẩn định dạng tên file đầu vào và đầu ra để tránh xung đột hoặc ghi đè.
 - Tiếp tục từ ảnh bất kỳ bằng ô `Bắt đầu từ ảnh`.
@@ -76,20 +86,13 @@ Với mỗi ảnh, app sẽ:
 7. Gửi prompt `Tạo ảnh với bản dịch`.
 8. Tải ảnh kết quả về thư mục output.
 
-### Dùng Gemini Web với Neon
+### Dùng Google Gemini
 
-Chọn **Google Gemini** trong sách cần chạy rồi bấm **Đăng nhập · Gemini Neon**. Có thể chọn thư mục hồ sơ Gemini đã đăng nhập ở mục hồ sơ trình duyệt. Lệnh thứ ba yêu cầu Gemini tạo ảnh mới với bản dịch tiếng Việt và giữ bố cục gốc ngay trong khung chat. Ứng dụng tự chọn **Neon** khi mở chat mới cho mỗi ảnh. Cả ba lệnh dùng chung cuộc trò chuyện trên Gemini Web. Không cần khóa API. Các sách còn lại giữ dịch vụ đã chọn.
+Chọn **Google Gemini** trên đúng tab sách, chọn hồ sơ riêng và bấm nút **Đăng nhập** của Gemini. Ba bước chép, dịch và tạo ảnh dùng cùng một cuộc chat cho mỗi ảnh; không cần khóa API cho luồng web. Chỉ bản tải đầy đủ, đã kiểm tra và chuyển sang PNG, được tính là đầu ra.
 
-Để dùng 5 tài khoản Google, giữ hồ sơ Gemini đầu tiên, thêm 4 hồ sơ trong mục **Tài khoản** và đăng nhập một tài khoản Google khác nhau cho từng hồ sơ bằng nút **Đăng nhập · Gemini Neon**. Chọn tài khoản bắt đầu rồi bật **Tự chuyển tài khoản khi hết lượt**. Mỗi sách có danh sách riêng.
+**Khác biệt giữa phiên bản:** mã trên `main` hiện vẫn thử chọn mô hình **Neon** khi mở chat mới. Một số bản thử cục bộ dùng ô chat hiện tại và không buộc chọn Neon; không giả định chúng giống bản trên GitHub. Nếu log báo không tìm thấy Neon, xem [ghi chú phiên bản](docs/SYSTEM_SPEC.vi.md#8-phân-biệt-phiên-bản-và-tài-liệu-lịch-sử) trước khi chạy tiếp.
 
-Khi có nhiều hồ sơ, ứng dụng kiểm tra trang hạn mức lúc bắt đầu dùng từng hồ sơ trong lô. Mức hiện tại hoặc hằng tuần đạt 100%, hoặc thông báo rõ ràng đã hết lượt trong chat, sẽ kích hoạt chuyển tài khoản. Mức 95% vẫn dùng tiếp. Ứng dụng chạy lại ảnh đang dở từ đầu trong chat mới, bỏ qua hồ sơ dự phòng chưa đăng nhập và giữ ảnh ở trạng thái chờ nếu không còn tài khoản. Nếu Google yêu cầu xác minh, hãy kiểm tra trình duyệt.
-
-Nếu chưa thấy lệnh vừa gửi, ứng dụng thử mở lại đúng cuộc trò chuyện một lần khi có đường dẫn riêng và Gemini không còn xử lý. Nếu vẫn chưa xác nhận được, ứng dụng desktop giữ cửa sổ mở để anh chị kiểm tra. Khi thấy đúng lệnh trong chat, bấm **Tiếp tục** để ứng dụng đọc lại mà không gửi thêm. Nếu chưa thấy lệnh và không chắc Gemini đã nhận hay chưa, bấm **Dừng** rồi kiểm tra lịch sử trước khi chạy lại.
-
-Ứng dụng chỉ lưu bản tải đầy đủ sau khi kiểm tra và chuyển thành PNG. Nếu không thể chọn Neon, hết lượt mà không thể chuyển tài khoản hoặc tải ảnh thất bại, lô sẽ dừng. Xem lý do và tên ảnh trong nhật ký. Kiểm tra cuộc trò chuyện trước khi chạy lại vì lần chạy mới sẽ bắt đầu bằng một chat mới. Nếu cần đăng nhập lại, mở phiên đăng nhập trước khi chạy tiếp. Khi chạy lại một ảnh đã có kết quả, bản cũ được giữ cho tới khi bản mới hợp lệ.
-
-Tên đầu ra bao gồm cả hai số của file nguồn để không ghi đè giữa các ảnh. Ví dụ: `73_129.jpg` được lưu là `00073_00129VN.png`.
-Kết quả theo tên cũ như `00073VN.png` chỉ được tiếp tục nhận diện khi thư mục nguồn có đúng một ảnh của trang đó; các trang có nhiều ảnh sẽ được xử lý lại để tạo tên mới, tránh nhầm kết quả cũ.
+Nếu app yêu cầu can thiệp, đối chiếu đúng ảnh và đúng lượt trong Chrome. Khi lệnh đã xuất hiện đúng cuộc chat, dùng **Tiếp tục sau can thiệp** để app đọc lại thay vì gửi lần nữa. Nếu Gemini trả văn bản thay cho ảnh, hết lượt hoặc cần xác minh, kiểm tra nhật ký trước khi chạy lại. Đừng tính văn bản hay ảnh xem trước là kết quả. Xem [hướng dẫn khôi phục lô](.agents/skills/batch-image-recovery/SKILL.md).
 
 ## Yêu cầu
 
@@ -235,12 +238,16 @@ Desktop app for batch-processing book/comic images with ChatGPT or Google Gemini
 
 For architecture, data, operations, packaging, and the distinction between released and experimental behavior, see the [shared system specification (Vietnamese)](docs/SYSTEM_SPEC.vi.md). AI agents should start with [AGENTS.md](AGENTS.md).
 
+## Quick Start
+
+Download the full Windows portable ZIP from [GitHub Releases](https://github.com/HoangVung/Batch-WebAI-translator/releases) or [run from source](#run-from-source). Choose a book tab, provider, and separate source/output folders, then save and run. Check the batch counter and the folder counter separately: a finished batch does not prove all pages are present. For PDF preparation and final assembly with the separate Vung PDF Tools app, see the [book translation skill (Vietnamese)](.agents/skills/dich-sach/SKILL.md).
+
 ## Features
 
 - Select input and output image folders.
 - Four **Book 1 / Book 2 / Book 3 / Book 4** workflows in the left sidebar, with independent settings, accounts, progress, and logs.
 - Supports two AI services: **ChatGPT** and **Google Gemini** with isolated browser profiles.
-- Manages multiple ChatGPT accounts in the app: add, rename, quickly select profiles, and open an independent sign-in session for each account.
+- Keeps ChatGPT and Gemini sign-in profiles separate per book and service. The sidebar shows folder progress, the selected profile, the most recently attempted profile, and available quota notices.
 - Run images in batches and track progress in `progress.csv`.
 - Strict file naming convention for input and output to prevent collisions.
 - Continue from a specific image via the `Start from image` field.
@@ -294,7 +301,7 @@ For each image, the app will:
 7. Send the prompt `Tạo ảnh với bản dịch`.
 8. Download the generated image to the output folder.
 
-For Gemini Web, select **Google Gemini** per book and sign in to its dedicated Google profile. Each image starts a new chat with **Neon** selected. All three prompts stay in that chat. Only a validated full-size download is saved as PNG. Add and sign in to one profile per Google account, then enable automatic switching to retry the unfinished image in a new chat when usage reaches 100% or Gemini explicitly reports exhaustion. If Neon is unavailable, no backup is available after exhaustion, submission is uncertain or the download fails, check the log and the conversation before restarting the book. Restarting creates a new chat.
+For Gemini Web, choose **Google Gemini** on the correct book tab and use its dedicated profile. The current `main` still tries to select **Neon** for each new chat; local experimental builds may use the existing composer instead. Keep all three prompts in the same chat for each image. If the app asks for manual intervention and the expected message already appears, use **Continue after manual action** rather than sending it again. Text-only responses and image placeholders are not valid PNGs. See the [shared system specification](docs/SYSTEM_SPEC.vi.md#8-phân-biệt-phiên-bản-và-tài-liệu-lịch-sử) and [batch recovery guide](.agents/skills/batch-image-recovery/SKILL.md).
 
 Output names include both source numbers to avoid collisions. For example, `73_129.jpg` is saved as `00073_00129VN.png`.
 Legacy output names such as `00073VN.png` are reused only when the input has exactly one image for that page; pages with multiple images are processed again under their unique names to avoid treating an ambiguous legacy result as complete.
